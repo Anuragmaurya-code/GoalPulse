@@ -164,11 +164,10 @@ abstract class Ui extends Activity {
                     c.drawLine(12, 9, 16, 9, p);
                     c.drawLine(12, 13, 15, 13, p);
                 } else if (which == 2) {
-                    c.drawRoundRect(4, 10, 20, 21, 3, 3, p);
-                    c.drawArc(7, 2, 17, 13, 180, 180, false, p);
-                    c.drawLine(7, 7, 7, 10, p);
-                    c.drawLine(17, 7, 17, 10, p);
-                    c.drawLine(12, 14, 12, 17, p);
+                    c.drawRoundRect(3, 3, 21, 21, 5, 5, p);
+                    c.drawLine(8, 9, 8, 10, p);
+                    c.drawLine(16, 9, 16, 10, p);
+                    c.drawArc(8, 10, 16, 16, 18, 144, false, p);
                 } else {
                     for (int i = 0; i < 2; i++) {
                         int y = 7 + i * 10, x = 9 + i * 6;

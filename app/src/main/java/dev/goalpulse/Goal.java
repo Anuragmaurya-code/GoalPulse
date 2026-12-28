@@ -7,12 +7,12 @@ import java.util.Locale;
 
 /** All schedules follow local wall time. Each date owns its own inclusive range. */
 final class Goal {
-    static final int ALL = 127, PIN_LIMIT = 8;
+    static final int ALL = 127;
     static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
     int id;
     String title = "", prompt = "";
     int first = 420, last = 1380, every = 60, days = ALL;
-    boolean enabled = true, pinned = true, journal;
+    boolean enabled = true, journal;
     long sentThrough = Long.MIN_VALUE;
 
     static Goal sample(boolean journal) {

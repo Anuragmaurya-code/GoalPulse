@@ -75,7 +75,7 @@ final class Reminders {
     }
 
     /** Reconcile all goals in one wake-up, including simultaneous prompts. Always re-arm before drawing. */
-    static void sync(Context context, boolean forceWallpaper, Runnable finished) {
+    static void sync(Context context) {
         Context c = context.getApplicationContext();
         Store db = Store.get(c);
         channel(c);
@@ -92,17 +92,9 @@ final class Reminders {
             if (g.latest(now) > g.sentThrough) db.delivered(g, g.latest(now));
             next = earlier(next, g.next(now, done));
         }
-        boolean wall = db.prefs.getBoolean("wall", false);
-        if (wall) {
-            LocalDateTime hour = now.withMinute(0).withSecond(0).withNano(0).plusHours(1);
-            next = earlier(next, hour);
-        }
         schedule(c, next);
-        if (wall) Wallpaper.update(c, db, goals, now, forceWallpaper, finished);
-        else if (finished != null) finished.run();
+        GoalWidget.refresh(c);
     }
-
-    static void sync(Context c) { sync(c, false, null); }
 
     static void cancel(Context c, int id) {
         c.getSystemService(NotificationManager.class).cancel(id);

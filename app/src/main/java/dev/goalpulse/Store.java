@@ -22,6 +22,10 @@ final class Store extends SQLiteOpenHelper {
     private Store(Context c) {
         super(c, "pulse.db", null, 1);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
+            prefs.edit().remove("wall").remove("theme").remove("position").remove("wallError")
+                    .remove("lastBoard").remove("wallId").remove("updated").apply();
+        }
     }
 
     @Override public void onCreate(SQLiteDatabase db) {
@@ -50,7 +54,7 @@ final class Store extends SQLiteOpenHelper {
                 g.every = c.getInt(5);
                 g.days = c.getInt(6);
                 g.enabled = c.getInt(7) != 0;
-                g.pinned = c.getInt(8) != 0;
+                // Column 8 is unused. Keep the version 1 schema intact for in-place updates.
                 g.journal = c.getInt(9) != 0;
                 g.sentThrough = c.getLong(10);
                 result.add(g);
@@ -64,12 +68,6 @@ final class Store extends SQLiteOpenHelper {
         return null;
     }
 
-    int pinsExcept(int id) {
-        int count = 0;
-        for (Goal g : goals()) if (g.id != id && g.pinned) count++;
-        return count;
-    }
-
     void save(Goal g) {
         ContentValues cv = new ContentValues();
         cv.put("title", g.title);
@@ -79,7 +77,6 @@ final class Store extends SQLiteOpenHelper {
         cv.put("every", g.every);
         cv.put("days", g.days);
         cv.put("enabled", g.enabled);
-        cv.put("pinned", g.pinned);
         cv.put("journal", g.journal);
         // An edit or a new goal never generates reminders for an elapsed interval.
         g.sentThrough = Goal.stamp(LocalDateTime.now()) - (g.id == 0 ? 1 : 0);

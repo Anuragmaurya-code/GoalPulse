@@ -99,14 +99,75 @@ public class Checks {
                 eq(g.next(now,false), MON.atStartOfDay().plusMinutes(expected));
             }
         }
-        Board board = new Board(at(8,0), 0, 0);
-        Board same = new Board(at(8,20), 0, 0);
-        Board hour = new Board(at(9,0), 0, 0);
-        eq(board.signature(), same.signature());
-        eq(board.signature().equals(hour.signature()), false);
-        board.rows.add(new Board.Row("A", "Daily goal", false));
-        same.rows.add(new Board.Row("A", "Daily goal", true));
-        eq(board.signature().equals(same.signature()), false);
+        Goal job = Goal.sample(false), log = Goal.sample(true);
+        job.id = 1; log.id = 2;
+        Goal paused = Goal.sample(false), weekends = Goal.sample(false);
+        paused.id = 3; paused.enabled = false;
+        weekends.id = 4; weekends.days = 96;
+        List<Goal> today = Arrays.asList(job,log,paused,weekends);
+        LocalDateTime start = at(8,15);
+        java.util.Map<String,Long> marks = new java.util.HashMap<>();
+        java.util.function.Function<LocalDateTime,WidgetState> state = t -> WidgetState.read(today, t,
+                goal -> marks.getOrDefault(goal.id + ":" + goal.key(t), -1L), true);
+        long timestamp = start.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        WidgetState two = state.apply(start);
+        eq(two.total,2);
+        eq(two.remaining,2);
+        eq(two.headline,"2 left");
+        eq(two.face < WidgetState.CALM,true);
+        eq(two.face,state.apply(at(8,35)).face);
+        eq(two.featured != state.apply(at(9,0)).featured, true);
+        eq(two.nextVisualUpdate(start),at(9,0));
+        marks.put("1:" + job.key(start),timestamp);
+        WidgetState one = state.apply(start);
+        eq(one.remaining,1);
+        eq(one.featured,log.id);
+        eq(one.headline,"1 left");
+        eq(one.detail,log.title);
+        eq(one.face != two.face,true);
+        WidgetState privateMode = WidgetState.read(today, start, g -> -1L, false);
+        eq(privateMode.description().contains(job.title), false);
+        eq(privateMode.description().contains(log.title), false);
+        eq(privateMode.remaining,2);
+        marks.put("2:" + log.key(start),timestamp);
+        WidgetState done = state.apply(start);
+        eq(done.remaining,0);
+        eq(done.face,WidgetState.VICTORY);
+        eq(done.headline,"All done");
+        eq(done.detail,"2 of 2 complete");
+        eq(done.nextVisualUpdate(start),at(9,0));
+        eq(state.apply(at(8,59)).remaining,0);
+        eq(state.apply(at(9,0)).remaining,1);
+        eq(state.apply(at(9,0)).detail,log.title);
+        eq(state.apply(start.plusDays(1)).remaining,2);
+        marks.remove("1:" + job.key(start));
+        eq(state.apply(start).remaining,1);
+        eq(state.apply(start).detail,job.title);
+        WidgetState rest = WidgetState.read(Arrays.asList(job), at(10,1), g -> timestamp,true);
+        eq(rest.remaining,0);
+        eq(rest.face,WidgetState.CALM);
+        eq(rest.nextVisualUpdate(at(10,1)),at(0,0).plusDays(1));
+        eq(WidgetState.read(Arrays.asList(paused,weekends),start,g -> -1L,true).headline,"Rest day");
+        eq(WidgetState.read(new ArrayList<>(),start,g -> -1L,true).headline,"No goals");
+        List<Goal> many = new ArrayList<>();
+        for (int i=0;i<124;i++) { Goal g = Goal.sample(false); g.id=i+1; many.add(g); }
+        eq(WidgetState.read(many,start,g->g.id==2?timestamp:-1L,true).headline,"123 left");
+
+        // At the default schedule every pending expression appears, with no immediate repeat.
+        for (int day=0;day<365;day++) {
+            java.util.Set<Integer> allFaces = new java.util.HashSet<>();
+            int previous = -1;
+            for(int hour=7;hour<=23;hour++) {
+                LocalDateTime t = at(hour,0).plusDays(day);
+                WidgetState snapshot = WidgetState.read(Arrays.asList(job,log),t,g->-1L,true);
+                eq(snapshot.remaining,2);
+                eq(snapshot.face>=0 && snapshot.face < WidgetState.CALM,true);
+                eq(snapshot.face != previous,true);
+                previous = snapshot.face;
+                allFaces.add(previous);
+            }
+            eq(allFaces.size(),14);
+        }
         System.out.println("PASS  " + checks + " assertions");
     }
 }

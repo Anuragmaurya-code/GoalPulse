@@ -1,0 +1,93 @@
+package dev.goalpulse;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.function.ToLongFunction;
+
+/** One task per active goal. A journal uses only its current interval, exactly like Today. */
+final class WidgetState {
+    static final int CALM = 14, VICTORY = 15;
+    private static final int[][] STAGES = {
+            {0, 1, 2, 12, 13}, // curious, sporty, reading, pencil, space
+            {3, 4, 5, 6, 10},  // clock, pleading, impatient, freezing, tired
+            {7, 8, 9, 11}      // alarmed, tearful, fiery, megaphone
+    };
+    private static final String[] PROMPTS = {
+            "Where to start?", "One small step", "Time to focus", "Clock’s ticking",
+            "Just five minutes?", "Still waiting…", "Don’t freeze!", "Time is flying!",
+            "One more try", "Keep going!", "Before bed…", "Last call!",
+            "Make a start", "Ready for lift-off?"
+    };
+
+    final int remaining, total, face, featured;
+    final String headline, detail;
+
+    WidgetState(int remaining, int total, int face, int featured, String headline, String detail) {
+        this.remaining = remaining;
+        this.total = total;
+        this.face = face;
+        this.featured = featured;
+        this.headline = headline;
+        this.detail = detail;
+    }
+
+    static WidgetState read(List<Goal> goals, LocalDateTime now, ToLongFunction<Goal> recorded,
+                            boolean showName) {
+        List<Goal> open = new ArrayList<>();
+        int total = 0, start = 1439, end = 0;
+        long latest = -1;
+        for (Goal g : goals) {
+            if (!g.active(now.toLocalDate())) continue;
+            total++;
+            long time = recorded.applyAsLong(g);
+            if (time >= 0) {
+                latest = Math.max(latest, time);
+            } else {
+                open.add(g);
+                start = Math.min(start, g.first);
+                end = Math.max(end, g.last);
+            }
+        }
+        int n = open.size();
+        if (total == 0) {
+            return new WidgetState(0, 0, CALM, 0, goals.isEmpty() ? "No goals" : "Rest day",
+                    goals.isEmpty() ? "Tap to get started" : "Nothing scheduled");
+        }
+        if (n == 0) {
+            long hour = now.withMinute(0).withSecond(0).withNano(0)
+                    .atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            return new WidgetState(0, total, latest >= hour ? VICTORY : CALM, 0, "All done",
+                    total + " of " + total + " complete");
+        }
+        int elapsed = Goal.minute(now) - start;
+        int span = Math.max(60, end - start + 1);
+        int stage = elapsed < 0 ? 0 : Math.min(2, 3 * elapsed / span);
+        // A different shuffle every day. A stable board keeps its face through redraws.
+        int[] choices = STAGES[stage].clone();
+        long day = now.toLocalDate().toEpochDay();
+        Random random = new Random(day * 314159L + stage * 619L);
+        for (int i = choices.length - 1; i > 0; i--) {
+            int pick = random.nextInt(i + 1);
+            int swap = choices[pick]; choices[pick] = choices[i]; choices[i] = swap;
+        }
+        int hour = now.getHour();
+        int face = choices[(hour + n - 1) % choices.length];
+        Goal focus = open.get((int)Math.floorMod(day + hour, (long)n));
+        String detail = showName ? focus.title : PROMPTS[face];
+        return new WidgetState(n, total, face, focus.id, n + " left", detail);
+    }
+
+    String description() {
+        if (remaining == 0) return headline + ". " + detail + ". Open GoalPulse.";
+        return remaining + (remaining == 1 ? " goal left. " : " goals left. ") + detail + ". Open Today.";
+    }
+
+    LocalDateTime nextVisualUpdate(LocalDateTime now) {
+        if (remaining > 0 || face == VICTORY)
+            return now.withMinute(0).withSecond(0).withNano(0).plusHours(1);
+        return now.toLocalDate().plusDays(1).atStartOfDay();
+    }
+}

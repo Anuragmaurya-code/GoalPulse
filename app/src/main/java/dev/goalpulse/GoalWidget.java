@@ -1,0 +1,110 @@
+package dev.goalpulse;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.RemoteViews;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+/** One provider, one source of truth for the live preview and every launcher placement. */
+public final class GoalWidget extends AppWidgetProvider {
+    static final String OPEN = "dev.goalpulse.WIDGET_OPEN";
+    static final String SHOW_NAME = "widgetNames";
+    private static final String ROTATE = "dev.goalpulse.WIDGET_REFRESH";
+
+    static WidgetState snapshot(Store db, List<Goal> goals, LocalDateTime now) {
+        return WidgetState.read(goals, now, goal -> {
+            Store.Entry entry = db.entry(goal.id, goal.key(now));
+            return entry == null ? -1L : entry.when;
+        }, db.prefs.getBoolean(SHOW_NAME, true));
+    }
+
+    static boolean placed(Context c) {
+        try {
+            return AppWidgetManager.getInstance(c).getAppWidgetIds(new ComponentName(c, GoalWidget.class)).length != 0;
+        } catch (IllegalStateException | SecurityException unavailable) {
+            return false;
+        }
+    }
+
+    static boolean request(Context c) {
+        AppWidgetManager m = AppWidgetManager.getInstance(c);
+        return m.isRequestPinAppWidgetSupported()
+                && m.requestPinAppWidget(new ComponentName(c, GoalWidget.class), null, null);
+    }
+
+    private static PendingIntent timer(Context c) {
+        return PendingIntent.getBroadcast(c, 0, new Intent(c, GoalWidget.class).setAction(ROTATE),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    static void refresh(Context context) {
+        try {
+            publish(context.getApplicationContext());
+        } catch (IllegalArgumentException | IllegalStateException | SecurityException unavailable) {
+            // A launcher can remove an instance or restrict widgets during a refresh.
+            // Goal saves, reminder delivery and journal actions must still work.
+            android.util.Log.w("GoalPulse", "Launcher unavailable for widget refresh", unavailable);
+        }
+    }
+
+    private static void publish(Context c) {
+        AppWidgetManager manager = AppWidgetManager.getInstance(c);
+        int[] ids = manager.getAppWidgetIds(new ComponentName(c, GoalWidget.class));
+        if (ids.length == 0) return;
+        LocalDateTime now = LocalDateTime.now();
+        Store db = Store.get(c);
+        List<Goal> goals = db.goals();
+        WidgetState state = snapshot(db, goals, now);
+        // Cosmetic refreshes never wake the phone or require precise-alarm permission.
+        AlarmManager alarms = c.getSystemService(AlarmManager.class);
+        boolean hasSchedule = false;
+        for (Goal g : goals) if (g.enabled) { hasSchedule = true; break; }
+        if (hasSchedule) {
+            long time = state.nextVisualUpdate(now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            alarms.set(AlarmManager.RTC, time, timer(c));
+        } else alarms.cancel(timer(c));
+
+        Intent open = new Intent(c, MainActivity.class).setAction(OPEN)
+                .putExtra("featured", state.featured)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent click = PendingIntent.getActivity(c, 0, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        for (int id : ids) {
+            Bundle size = manager.getAppWidgetOptions(id);
+            int width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+            int height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+            float ratio = width <= 0 || height <= 0 ? 1f : width / (float)height;
+            RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget);
+            views.setImageViewBitmap(R.id.face, WidgetCanvas.render(c, state, ratio));
+            views.setContentDescription(R.id.face, state.description());
+            views.setOnClickPendingIntent(R.id.face, click);
+            manager.updateAppWidget(id, views);
+        }
+    }
+
+    @Override public void onReceive(Context context, Intent intent) {
+        if (ROTATE.equals(intent.getAction())) {
+            refresh(context);
+            MainActivity.refreshIfVisible();
+        } else super.onReceive(context, intent);
+    }
+    @Override public void onUpdate(Context c, AppWidgetManager manager, int[] ids) {
+        refresh(c);
+        MainActivity.refreshIfVisible();
+    }
+    @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager manager, int id, Bundle options) {
+        refresh(c);
+    }
+    @Override public void onDisabled(Context c) {
+        c.getSystemService(AlarmManager.class).cancel(timer(c));
+        MainActivity.refreshIfVisible();
+    }
+}

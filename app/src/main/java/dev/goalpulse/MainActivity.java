@@ -27,10 +27,11 @@ import java.util.Locale;
 
 public final class MainActivity extends Ui {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH);
-    private static final String[] TABS = {"Today", "Journal", "Lock screen", "Setup"};
+    private static final String[] TABS = {"Today", "Journal", "Widget", "Setup"};
     private static WeakReference<MainActivity> visible = new WeakReference<>(null);
     Store db;
     int tab, pageSize = 40;
+    private int featuredId;
     GoalEditor editor;
     private Intent pendingOpen;
 
@@ -89,6 +90,10 @@ public final class MainActivity extends Ui {
     private void handleOpen() {
         Intent event = pendingOpen;
         pendingOpen = null;
+        if (GoalWidget.OPEN.equals(event.getAction())) {
+            openFeatured(event.getIntExtra("featured", 0));
+            return;
+        }
         if (!Reminders.OPEN.equals(event.getAction())) return;
         Goal g = db.find(event.getIntExtra("id", -1));
         LocalDateTime now = LocalDateTime.now();
@@ -127,7 +132,7 @@ public final class MainActivity extends Ui {
         if (!db.prefs.getBoolean("started", false)) { welcome(); return; }
         switch (tab) {
             case 1: journal(); break;
-            case 2: lockScreen(); break;
+            case 2: widget(); break;
             case 3: setup(); break;
             default: today();
         }
@@ -168,7 +173,7 @@ public final class MainActivity extends Ui {
             add(c, text(g.title, 21, TEXT, true), 9);
             add(c, text(g.prompt, 16, SUB, false), 6);
         }
-        add(body, text("Every hour from 7 AM to 11 PM, every day. Lock-screen updates are optional.", 14, SUB, false), 18);
+        add(body, text("Every hour from 7 AM to 11 PM, every day. Add Pip to your home screen to see what’s left.", 14, SUB, false), 18);
         add(body, primary("Use these two goals", () -> start(true)), 20);
         add(body, link("Start with my own goal", () -> start(false)), 5);
         add(body, text("No account or internet needed. Notes stay on this phone.", 13, SUB, false), 10);
@@ -188,7 +193,6 @@ public final class MainActivity extends Ui {
     }
 
     void edit(Goal g) {
-        if (g.id == 0) g.pinned = db.pinsExcept(0) < Goal.PIN_LIMIT;
         editor = new GoalEditor(this, g, null);
     }
 
@@ -244,9 +248,6 @@ public final class MainActivity extends Ui {
         } else if (!Reminders.exact(this)) {
             add(body, button("Timing is approximate  ·  Set up", 0xff392b22, AMBER, this::exactSettings), 12);
         }
-        if (db.prefs.contains("wallError")) {
-            add(body, button("Lock screen needs attention", RAISED, AMBER, () -> navigate(2)), 10);
-        }
         LinearLayout line = row();
         add(body, line, 14);
         flex(line, text("My goals", 20, TEXT, true));
@@ -254,13 +255,14 @@ public final class MainActivity extends Ui {
         if (all.isEmpty()) {
             LinearLayout c = card(8);
             add(c, text("What do you want to remember?", 19, TEXT, true), 0);
-            add(c, text("Set a prompt and choose your reminder times. Pin it to see it on the lock screen.", 15, SUB, false), 9);
+            add(c, text("Set a prompt and choose your reminder times. Pip will count it on your home screen.", 15, SUB, false), 9);
             add(c, primary("Create a goal", () -> edit(new Goal())), 16);
         }
-        for (Goal g : all) if (g.active(now.toLocalDate())) goalCard(g, now);
+        for (Goal g : all) if (g.id == featuredId && g.active(now.toLocalDate())) goalCard(g, now);
+        for (Goal g : all) if (g.id != featuredId && g.active(now.toLocalDate())) goalCard(g, now);
         for (Goal g : all) if (!g.active(now.toLocalDate())) goalCard(g, now);
-        if (!all.isEmpty() && !db.prefs.getBoolean("wall", false)) {
-            add(body, secondary("Preview lock screen", () -> navigate(2)), 16);
+        if (!all.isEmpty() && !GoalWidget.placed(this)) {
+            add(body, secondary("Preview home widget", () -> navigate(2)), 16);
         }
     }
 
@@ -271,7 +273,6 @@ public final class MainActivity extends Ui {
         add(c, header, 0);
         String status = !g.enabled ? "PAUSED" : !active ? "OFF TODAY" : done ? "DONE" : "UNDONE";
         flex(header, label(status, !active ? SUB : done ? MINT : AMBER));
-        if (g.pinned) put(header, label("PINNED", SUB), WRAP, WRAP, 0, 0);
         add(c, text(g.title, 22, TEXT, true), 11);
         add(c, text(g.prompt, 16, SUB, false), 6);
         add(c, text(g.cadence() + "  ·  " + g.window(), 13, g.journal ? LILAC : MINT, true), 12);
@@ -385,103 +386,62 @@ public final class MainActivity extends Ui {
         return LocalDateTime.ofInstant(Instant.ofEpochMilli(when), ZoneId.systemDefault());
     }
 
-    private void lockScreen() {
-        boolean on = db.prefs.getBoolean("wall", false);
-        heading(on ? "HOURLY UPDATES ON" : "PREVIEW", "Lock screen");
-        Board board = Wallpaper.snapshot(db, db.goals(), LocalDateTime.now());
-        float ratio = Wallpaper.ratio(this);
+    private void widget() {
+        boolean placed = GoalWidget.placed(this);
+        heading(placed ? "ON YOUR HOME SCREEN" : "HOME SCREEN", "Meet Pip");
+        add(body, text("Pip keeps count of today’s unfinished goals.", 16, SUB, false), 9);
+        WidgetState state = GoalWidget.snapshot(db, db.goals(), LocalDateTime.now());
         ImageView preview = new ImageView(this);
-        preview.setImageBitmap(Wallpaper.render(board, 540, ratio));
-        preview.setContentDescription("Lock-screen wallpaper with " + board.rows.size() + " goals");
-        preview.setBackground(shape(BG, EDGE, 17));
-        preview.setClipToOutline(true);
+        preview.setImageBitmap(WidgetCanvas.render(this, state, 1f));
+        preview.setContentDescription(state.description());
+        preview.setOnClickListener(v -> openFeatured(state.featured));
         LinearLayout line = row();
         line.setGravity(Gravity.CENTER);
-        add(body, line, 17);
-        int width = Math.min(dp(188), Math.round(getResources().getDisplayMetrics().heightPixels * .44f / ratio));
-        put(line, preview, width, Math.round(width * ratio), 0, 0);
-        String err = db.prefs.getString("wallError", "");
-        if (!err.isEmpty()) add(body, text(err, 15, AMBER, false), 12);
-        else if (on && db.prefs.contains("updated")) {
-            LocalDateTime at = local(db.prefs.getLong("updated", 0));
-            add(body, text("Last applied  ·  " + at.format(DAY) + " at " + at.format(Goal.CLOCK), 13, MINT, true), 12);
-        }
-        if (board.rows.isEmpty()) {
-            add(body, text("No pinned goals are active today. Edit a goal on Today to pin it.", 15, AMBER, false), 12);
-        }
-        if (on) {
-            LinearLayout buttons = row();
-            add(body, buttons, 16);
-            flex(buttons, primary("Refresh now", () -> applyWall(true)));
-            gap(buttons, 10);
-            flex(buttons, secondary("Turn off", this::stopWall));
-        } else {
-            add(body, primary("Enable lock screen", () -> {
-                if (db.pinsExcept(0) == 0) {
-                    toast("Pin a goal before enabling the wallpaper.");
-                    return;
+        add(body, line, 21);
+        int size = Math.min(dp(202), getResources().getDisplayMetrics().widthPixels - dp(65));
+        put(line, preview, size, size, 0, 0);
+        if (!placed) {
+            add(body, primary("Add to home screen", () -> {
+                boolean requested = false;
+                try { requested = GoalWidget.request(this); }
+                catch (RuntimeException unsupported) { /* Use the launcher's widget picker. */ }
+                if (!requested) {
+                    new AlertDialog.Builder(this).setTitle("Add GoalPulse manually")
+                            .setMessage("Long-press an empty spot on your home screen, open Widgets, then drag the small GoalPulse widget into place.")
+                            .setPositiveButton("Got it", null).show();
                 }
-                new AlertDialog.Builder(this).setTitle("Replace your lock wallpaper?")
-                        .setMessage("Anyone who sees your lock screen can read pinned titles and status. Notes stay private. The image refreshes hourly and when you check off a goal.\n\nSave your current wallpaper first if you want it back. GoalPulse cannot restore it. Your home screen is not targeted.")
-                        .setNegativeButton("Cancel", null).setPositiveButton("Enable", (d,w) -> {
-                            db.prefs.edit().putBoolean("wall", true).apply();
-                            applyWall(true);
-                        }).show();
-            }), 15);
+            }), 20);
+            add(body, text("You can also long-press the home screen and choose Widgets → GoalPulse.", 14, SUB, false), 10);
+        } else {
+            add(body, primary("Open today’s goals", () -> openFeatured(state.featured)), 20);
         }
-        add(body, label("COLOUR", SUB), 20);
-        options(Board.THEMES, board.theme, 0, "theme");
-        add(body, label("POSITION", SUB), 17);
-        options(new String[]{"Higher", "Middle", "Lower"}, board.position, -1, "position");
-        add(body, text("Your phone adds its own clock and notifications. Move the list to avoid overlap. Tick goals in the app or from a notification.", 14, SUB, false), 16);
-        add(body, text("All active pinned goals appear together. The wallpaper refreshes on the hour, including overnight. If another image takes over on HyperOS, turn off Wallpaper Carousel or Glance.", 14, SUB, false), 10);
-    }
-
-    private void options(String[] items, int selected, int offset, String preference) {
-        LinearLayout choices = row();
-        add(body, choices, 8);
-        for (int i = 0; i < items.length; i++) {
-            if (i > 0) gap(choices, 6);
-            int value = i + offset;
-            boolean chosen = value == selected;
-            TextView b = button(items[i], chosen ? MINT : RAISED, chosen ? INK : TEXT, () -> {
-                db.prefs.edit().putInt(preference, value).apply();
-                render(true);
-                if (db.prefs.getBoolean("wall", false)) applyWall(false);
-            });
-            b.setSelected(chosen);
-            flex(choices, b);
-        }
-    }
-
-    private void applyWall(boolean feedback) {
-        if (feedback) toast("Updating lock screen…");
-        Reminders.sync(this, true, () -> {
-            if (visible.get() != this || editor != null) return;
-            if (feedback && db.prefs.getBoolean("wall", false))
-                toast(db.prefs.contains("wallError") ? "Check wallpaper settings" : "Lock screen updated");
+        LinearLayout settings = card(18);
+        android.widget.CheckBox titles = check("Show a goal name", db.prefs.getBoolean(GoalWidget.SHOW_NAME, true));
+        titles.setOnCheckedChangeListener((button, value) -> {
+            db.prefs.edit().putBoolean(GoalWidget.SHOW_NAME, value).apply();
+            GoalWidget.refresh(this);
             render(true);
         });
+        add(settings, titles, 0);
+        add(settings, text("Turn this off to show a short nudge instead. Notes and notification messages stay off the widget.", 14, SUB, false), 4);
+        add(body, label("HOW PIP REACTS", MINT), 23);
+        add(body, text("As the day goes on, Pip gets more impatient. Tap the widget to see an unfinished goal first.", 15, SUB, false), 9);
+        add(body, text("Finish every active goal to see Pip celebrate and relax. A new journal interval brings the count back up. Paused goals and days off don’t count.", 15, SUB, false), 9);
     }
 
-    private void stopWall() {
-        new AlertDialog.Builder(this).setTitle("Stop hourly updates?")
-                .setMessage("Keep the last image or clear GoalPulse’s lock wallpaper. Clearing it may show your home wallpaper. Your earlier lock image cannot be restored here.")
-                .setPositiveButton("Clear image", (d,w) -> disableWall(true))
-                .setNeutralButton("Keep image", (d,w) -> disableWall(false))
-                .setNegativeButton("Cancel", null).show();
-    }
-
-    private void disableWall(boolean remove) {
-        Wallpaper.stop(getApplicationContext(), db, remove, MainActivity::refreshIfVisible);
-        render(true);
+    private void openFeatured(int id) {
+        if (editor != null) {
+            toast("Finish editing your goal first.");
+            return;
+        }
+        featuredId = id;
+        navigate(0);
     }
 
     private void setup() {
         heading("GOALPULSE", "Setup");
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
-        boolean on = db.prefs.getBoolean("wall", false);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
                 "Receive your own prompt. You can write a note or check off the goal from the notification.",
                 allowed ? "Notification settings" : "Enable notifications", this::notificationSettings, allowed);
@@ -501,16 +461,14 @@ public final class MainActivity extends Ui {
                     "Allow Alarms & reminders for precise times. Without access, Android may deliver late or miss the end of a window.",
                     "Alarms & reminders", this::exactSettings, exact);
         }
-        setupBlock("Lock screen", on ? "On" : "Optional", "Pin up to eight goals. Only the titles, timing and status appear.",
-                on ? "Manage wallpaper" : "Preview wallpaper", () -> navigate(2), on);
         LinearLayout help = card(15);
         add(help, text("POCO and Xiaomi phones", 18, TEXT, true), 0);
         add(help, text("If reminders are late, allow Background autostart for GoalPulse under Settings → Apps → Permissions. In battery settings, choose No restrictions for GoalPulse. Menu names vary.", 15, SUB, false), 10);
         add(help, text("If you force-stop the app, open it again to restart reminders.", 14, SUB, false), 9);
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
-        add(body, text("Everything is stored on this phone. Uninstalling clears your entries. A wallpaper you applied can stay until you change it.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 1.0.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
+        add(body, text("GoalPulse 1.1.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

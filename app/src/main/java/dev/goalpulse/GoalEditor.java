@@ -16,7 +16,7 @@ final class GoalEditor {
     private final MainActivity a;
     private final Goal goal;
     private final EditText title, prompt, interval;
-    private final CheckBox pinned, enabled;
+    private final CheckBox enabled;
     private final TextView firstButton, lastButton, modeDaily, modeJournal, modeDetail;
     private final TextView[] days = new TextView[7];
     private int first, last, weekdays;
@@ -103,10 +103,7 @@ final class GoalEditor {
         }
         updateDays();
         LinearLayout options = a.card(13);
-        pinned = a.check("Pin to lock screen", state == null ? g.pinned : state.getBoolean("pinned"));
         enabled = a.check("Active", state == null ? g.enabled : state.getBoolean("enabled"));
-        a.add(options, pinned, 0);
-        a.add(options, a.text("Pinned titles and status are visible when you enable the wallpaper. Keep names short to fit.", 14, SUB, false), 1);
         a.add(options, enabled, 8);
         a.add(options, a.text("Pause a goal to hide it and stop its reminders.", 14, SUB, false), 0);
         a.add(a.body, a.primary(g.id == 0 ? "Create goal" : "Save changes", this::save), 18);
@@ -156,10 +153,6 @@ final class GoalEditor {
         }
         if (first > last) { a.toast("Choose an end time on the same day, after the start."); return; }
         if (weekdays == 0) { a.toast("Select at least one day."); return; }
-        if (pinned.isChecked() && a.db.pinsExcept(goal.id) >= Goal.PIN_LIMIT) {
-            a.toast("Unpin another goal first. Eight fit on the lock screen.");
-            return;
-        }
         goal.title = name;
         goal.prompt = message;
         goal.first = first;
@@ -167,7 +160,6 @@ final class GoalEditor {
         goal.days = weekdays;
         goal.every = minutes;
         goal.journal = journal;
-        goal.pinned = pinned.isChecked();
         goal.enabled = enabled.isChecked();
         a.db.save(goal);
         Reminders.cancel(a, goal.id);
@@ -189,7 +181,7 @@ final class GoalEditor {
         boolean changed = !title.getText().toString().equals(goal.title) || !prompt.getText().toString().equals(goal.prompt)
                 || first != goal.first || last != goal.last || weekdays != goal.days || journal != goal.journal
                 || !interval.getText().toString().equals(String.valueOf(goal.every))
-                || pinned.isChecked() != goal.pinned || enabled.isChecked() != goal.enabled;
+                || enabled.isChecked() != goal.enabled;
         if (!changed) { a.navigate(0); return; }
         new AlertDialog.Builder(a).setTitle("Discard your changes?")
                 .setNegativeButton("Keep editing", null).setPositiveButton("Discard", (d,w) -> a.navigate(0)).show();
@@ -202,7 +194,6 @@ final class GoalEditor {
         state.putInt("first", first);
         state.putInt("last", last);
         state.putInt("days", weekdays);
-        state.putBoolean("pinned", pinned.isChecked());
         state.putBoolean("enabled", enabled.isChecked());
         state.putBoolean("journal", journal);
     }

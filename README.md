@@ -1,70 +1,72 @@
 # GoalPulse
 
-GoalPulse is a free, offline Android reminder app. Write a prompt, pick a time window and decide when a checkmark should reset. An optional lock-screen wallpaper shows your priorities together and marks unfinished goals **UNDONE**.
+GoalPulse is a free offline Android reminder app with a single small home-screen widget. Pip the red panda shows how many goals you still have open. Tap Pip to go straight to Today with the featured goal first.
 
-<p>
-  <img src="docs/Lagoon.png" alt="Lagoon wallpaper with two goals at 9 AM" width="28%">
-  <img src="docs/Iris.png" alt="Iris wallpaper at the next check-in" width="28%">
-  <img src="docs/Ember.png" alt="Ember wallpaper with eight goals on a shorter screen" width="28%">
-</p>
+<img src="app/src/main/res/drawable-nodpi/widget_preview.png" width="210" alt="Pip with folded arms, two goals left and Job switch as the featured goal">
 
-These examples use the app’s wallpaper layout rendered on a desktop. Android adds its own clock, notifications and lock controls.
+## Add Pip to your home screen
 
-## Try it
+1. Choose **Use these two goals** or create your own goal. Set its notification message, first and last times, repeat interval and days.
+2. In **Setup**, allow notifications. For precise timing, allow **Alarms & reminders** if offered. **Test in 1 min** lets you check delivery with the phone locked.
+3. Open **Widget → Add to home screen** and confirm placement. You can also long-press an empty part of the home screen, choose **Widgets** and drag **GoalPulse** into place.
+4. Check off a goal in Today, or save a note from its notification. The widget updates automatically. To hide titles, switch off **Show a goal name** in the Widget tab.
 
-1. Choose **Use these two goals** for a starter pair, or create your own.
-2. Allow notifications. In **Setup**, allow **Alarms & reminders** for precise timing if your phone offers that setting. Use **Test now** or **Test in 1 min** to check delivery with the phone locked.
-3. Edit a goal on **Today** to set the title, notification message, interval, first and last times, weekdays and lock-screen pin.
-4. Open **Lock screen**, choose a colour and position, then tap **Enable lock screen**. Save your existing wallpaper first if you want to use it again.
-5. Tap a reminder to enter a note, reply from the notification, or check off the goal. Review, edit and remove saved entries under **Journal**.
+The default size is 2 × 2 cells. You can widen the same widget on launchers that support resizing. The widget picker shows a sample. The installed widget uses your own goals.
+
+## How the faces work
+
+- Each goal active today contributes at most one to the count. Paused goals and days off are excluded. Upcoming goals are included before their first alert, just like the Today tab.
+- Fourteen faces appear while goals remain open. Pip rotates through unfinished goal names and changes expression on hourly updates and as progress changes. The order varies daily. Reactions become more urgent toward the end of the remaining goals’ time window.
+- When you clear the list, Pip celebrates for the rest of that hour, then relaxes with a cup of tea. Both states show **All done**. Undoing a check-in or reaching a fresh journal interval brings back the unfinished count.
+- Pip takes a rest day when no enabled goal is scheduled. With no goals saved, the widget invites you to get started.
+
+## Two reminder modes
 
 | Example | Reset rule | What happens |
 | --- | --- | --- |
-| Job switch | Daily goal | The prompt repeats until you check off the goal. The next scheduled day starts unchecked. |
-| Hourly journal | Each interval | Each scheduled time starts a new check-in. A note or tick completes just that interval. |
+| Job switch | Daily goal | Reminders stop when you check it off. It opens again on the next scheduled day. |
+| Hourly journal | Each interval | Each new interval opens a fresh check-in. Saving a note checks off only the current interval. |
 
-Both examples start at 7 AM and end at 11 PM every day. That gives 17 possible alerts per goal. Intervals can be 15 to 1,440 minutes. Times follow the phone’s time zone and stay within a single day. The first time anchors the schedule. The last time is inclusive when it falls on an interval. Select the same start and end time for one reminder a day. Use **Use full day** for a 24-hour schedule.
+Both examples start at 7 AM and end at 11 PM every day, for up to 17 reminders per goal. Intervals range from 15 to 1,440 minutes. Times use the phone’s time zone. The first time anchors the schedule. The last minute is inclusive when it falls on an interval. Select the same first and last time for one alert per day. Choose **Use full day** for a 24-hour window.
 
-## Wallpaper and privacy
+Tap a notification to add a note, reply directly, or check off the goal. The **Journal** tab lets you review, edit or delete saved entries.
 
-- The wallpaper shows up to eight pinned, active goals scheduled for the current day. Unpinning keeps notifications enabled. Pausing a goal hides it and stops its alerts.
-- The image refreshes hourly, including overnight, and when relevant goals or checkmarks change. The wallpaper itself is a static image. Check off goals in the app or notification.
-- Anyone looking at your lock screen can see the pinned titles, times and completion status. Journal text and notification messages stay out of the image. Your phone’s notification privacy settings control notification previews.
-- Enabling updates replaces the lock-screen image using Android’s `FLAG_LOCK`. Turning updates off can keep the image or clear it if it still belongs to GoalPulse. Clearing may reveal the home wallpaper. GoalPulse cannot recover the previous lock image.
-- There is no internet permission, login, advertising, analytics or cloud sync. Goals and entries are stored in app-private SQLite. Android backup is disabled. Uninstalling removes local history. Change the lock wallpaper before uninstalling if it contains personal information.
+## Upgrading from 1.0
 
-## Delivery on Android
+Install the signed update over the existing app. The app keeps the same package and database schema. All active goals count regardless of the old pin setting. The wallpaper feature and its permission have been removed. If an earlier image remains on the lock screen, select a different image in your phone’s wallpaper settings.
 
-One AlarmManager wake-up handles simultaneous goals. Each goal reuses its notification so unanswered prompts do not accumulate. Delayed wake-ups process only the latest eligible prompt inside the selected window. Reboot, app updates and time changes trigger rescheduling.
+## Storage and delivery
 
-Android can delay reminders when exact alarms are unavailable or battery restrictions apply. Open the app again after a force stop. After a reboot, unlock the phone to make local data available. Some manufacturers restrict third-party lock-screen images.
+The app has no internet permission, login, ads, analytics or cloud sync. Goals and entries are in app-private SQLite. Android backup is disabled. Uninstalling removes local history. Only the count and an optional title appear on the widget. Journal text and notification prompts stay off it.
 
-On POCO or Xiaomi devices, check **Settings → Apps → Permissions → Background autostart** and the app’s battery settings if reminders arrive late. If wallpaper rotation replaces the image, disable Wallpaper Carousel or Glance and use **Refresh now**. Menu names vary by version.
+One AlarmManager wake-up handles simultaneous prompts. Each goal reuses its notification. Late wake-ups process only the latest eligible prompt inside the time window. Reboot, app updates and time changes trigger rescheduling. Cosmetic widget refreshes use an inexact non-waking alarm, so Android can defer them while asleep. Checking off a goal directly refreshes the widget.
+
+If reminders run late on POCO or Xiaomi devices, check **Settings → Apps → Permissions → Background autostart** and the app’s battery settings. Menu names vary by version. Reopen the app after a force stop. After a reboot, unlock the phone to make local data available.
 
 ## Build and test
 
-Requires Android 8.0 or newer. The source uses Java and the Android framework with no external runtime libraries.
-
-For Android Studio or Gradle, use JDK 17, Android SDK 35 and build tools 35.0.0. The first Gradle build may download the toolchain.
+Requires Android 8.0 or newer. The app uses Java and the Android framework with no external runtime dependencies. For Android Studio or Gradle, use JDK 17, Android SDK 35 and build tools 35.0.0. The first Gradle build may download the toolchain.
 
 ```sh
 ./gradlew :app:assembleDebug
 ```
 
-The debug package has a separate application ID and can coexist with the release. For a standalone build without Gradle downloads, install JDK 17, the SDK components above, Bash and zip, then set ANDROID_HOME and run the commands below.
+The debug package can coexist with the release. For a standalone build without Gradle downloads, install JDK 17, the SDK components above, Bash and zip, then set ANDROID_HOME and run the commands below.
 
 ```sh
 ./tools/test.sh
 ./tools/build-local.sh
 ```
 
-The checks exercise daily and interval resets, boundary times, late wake-ups, weekdays, full-day reminders, and wallpaper layouts. The desktop previews appear in `app/build/checks`. The offline build creates `app/build/standalone/GoalPulse-unsigned.apk`. Sign it with Android Studio or apksigner before installing. Keep your signing key and password private and reuse the same key for updates.
+The checks exercise daily and interval resets, timing boundaries, late wake-ups, weekdays, full-day reminders, counts, privacy and face selection. The offline build creates `app/build/standalone/GoalPulse-unsigned.apk`. Sign it with Android Studio or apksigner before installing. Keep the signing key private and reuse it for updates.
+
+For layout regression checks, run `./tools/render-preview.sh` with ImageMagick installed. It exercises the shared drawing code at seven widths, including long titles and three-digit counts. The desktop renders are written to `app/build/checks`. Android fonts and launcher spacing can differ.
 
 ### Device checks
 
-- Set both examples a few minutes ahead. Lock the phone and verify that both prompts arrive.
-- Reply to the journal and mark the daily goal done. Check that both states change on the wallpaper, then verify the journal resets at the next interval.
-- Try **Undo**, pause a goal, and confirm the wallpaper changes. Check that your home wallpaper stays intact.
-- Restart, unlock the device and confirm the next reminder arrives without reopening GoalPulse.
+- Add two goals and verify the count drops from two to one after a notification check-in. Tap the widget to see the remaining goal first.
+- Complete both and check that the celebration appears. Undo one and verify that the count returns. Try the title privacy switch.
+- Confirm a journal task reopens at its next interval. Pause a goal and verify it leaves the count.
+- Resize and remove the widget, then verify reminders still arrive. Reboot and unlock to check rescheduling.
 
-[Android alarm scheduling](https://developer.android.com/develop/background-work/services/alarms) · [WallpaperManager](https://developer.android.com/reference/android/app/WallpaperManager) · [Notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+[Android widgets](https://developer.android.com/develop/ui/views/appwidgets) · [Alarm scheduling](https://developer.android.com/develop/background-work/services/alarms) · [Notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)

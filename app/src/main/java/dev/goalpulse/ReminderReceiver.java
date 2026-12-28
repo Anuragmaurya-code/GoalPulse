@@ -12,8 +12,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
             return;
         }
         Reminders.action(context, intent);
-        PendingResult pending = goAsync();
-        Reminders.sync(context, false, pending::finish);
+        Reminders.sync(context);
         MainActivity.refreshIfVisible();
     }
 }
