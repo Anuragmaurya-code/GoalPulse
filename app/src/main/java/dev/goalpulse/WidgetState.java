@@ -11,27 +11,31 @@ import java.util.function.ToLongFunction;
 final class WidgetState {
     static final int CALM = 14, VICTORY = 15;
     private static final int[][] STAGES = {
-            {0, 1, 2, 12, 13}, // curious, sporty, reading, pencil, space
-            {3, 4, 5, 6, 10},  // clock, pleading, impatient, freezing, tired
-            {7, 8, 9, 11}      // alarmed, tearful, fiery, megaphone
-    };
-    private static final String[] PROMPTS = {
-            "Where to start?", "One small step", "Time to focus", "Clock’s ticking",
-            "Just five minutes?", "Still waiting…", "Don’t freeze!", "Time is flying!",
-            "One more try", "Keep going!", "Before bed…", "Last call!",
-            "Make a start", "Ready for lift-off?"
+            {0, 1, 2, 3, 4}, {5, 6, 7, 8, 9}, {10, 11, 12, 13}
     };
 
     final int remaining, total, face, featured;
-    final String headline, detail;
+    final String headline, detail, message;
+    final WidgetStyle style;
 
     WidgetState(int remaining, int total, int face, int featured, String headline, String detail) {
+        this(remaining, total, face, featured, headline, detail, WidgetStyle.DOOM);
+    }
+
+    private WidgetState(int remaining, int total, int face, int featured, String headline,
+                        String detail, WidgetStyle style) {
+        this.style = style;
+        this.message = style.message(face);
         this.remaining = remaining;
         this.total = total;
         this.face = face;
         this.featured = featured;
         this.headline = headline;
         this.detail = detail;
+    }
+
+    WidgetState styled(WidgetStyle style) {
+        return new WidgetState(remaining, total, face, featured, headline, detail, style);
     }
 
     static WidgetState read(List<Goal> goals, LocalDateTime now, ToLongFunction<Goal> recorded,
@@ -76,13 +80,13 @@ final class WidgetState {
         int hour = now.getHour();
         int face = choices[(hour + n - 1) % choices.length];
         Goal focus = open.get((int)Math.floorMod(day + hour, (long)n));
-        String detail = showName ? focus.title : PROMPTS[face];
+        String detail = showName ? focus.title : "";
         return new WidgetState(n, total, face, focus.id, n + " left", detail);
     }
 
     String description() {
         if (remaining == 0) return headline + ". " + detail + ". Open GoalPulse.";
-        return remaining + (remaining == 1 ? " goal left. " : " goals left. ") + detail + ". Open Today.";
+        return remaining + (remaining == 1 ? " goal left. " : " goals left. ") + (detail.isEmpty() ? "" : detail + ". ") + message + " Open Today.";
     }
 
     LocalDateTime nextVisualUpdate(LocalDateTime now) {

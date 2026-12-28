@@ -168,6 +168,29 @@ public class Checks {
             }
             eq(allFaces.size(),14);
         }
+        eq(WidgetStyle.from(null),WidgetStyle.DOOM);
+        eq(WidgetStyle.from("old_style"),WidgetStyle.DOOM);
+        for (WidgetStyle style : WidgetStyle.values()) {
+            eq(WidgetStyle.from(style.name()),style);
+            java.util.Set<String> messages=new java.util.HashSet<>();
+            for (int f=0;f<WidgetState.CALM;f++) {
+                String message=style.message(f);
+                eq(message.trim().length()>0,true);
+                eq(message.startsWith("“"),style==WidgetStyle.KANYE);
+                messages.add(message);
+            }
+            eq(messages.size(),14);
+            eq(two.styled(style).remaining,2);
+            eq(one.styled(style).featured,log.id);
+            eq(one.styled(style).detail,log.title);
+            eq(done.styled(style).remaining,0);
+            eq(done.styled(style).message,"");
+            eq(rest.styled(style).message,"");
+            eq(privateMode.styled(style).detail,"");
+            eq(privateMode.styled(style).description().contains(job.title),false);
+            eq(privateMode.styled(style).description().contains(log.title),false);
+            eq(privateMode.styled(style).description().contains(privateMode.styled(style).message),true);
+        }
         System.out.println("PASS  " + checks + " assertions");
     }
 }

@@ -16,6 +16,11 @@ import java.util.List;
 /** One provider, one source of truth for the live preview and every launcher placement. */
 public final class GoalWidget extends AppWidgetProvider {
     static final String OPEN = "dev.goalpulse.WIDGET_OPEN";
+    static final String STYLE = "widgetStyle";
+    static WidgetStyle style(Store db) {
+        return WidgetStyle.from(db.prefs.getString(STYLE, WidgetStyle.DOOM.name()));
+    }
+
     static final String SHOW_NAME = "widgetNames";
     private static final String ROTATE = "dev.goalpulse.WIDGET_REFRESH";
 
@@ -23,7 +28,7 @@ public final class GoalWidget extends AppWidgetProvider {
         return WidgetState.read(goals, now, goal -> {
             Store.Entry entry = db.entry(goal.id, goal.key(now));
             return entry == null ? -1L : entry.when;
-        }, db.prefs.getBoolean(SHOW_NAME, true));
+        }, db.prefs.getBoolean(SHOW_NAME, true)).styled(style(db));
     }
 
     static boolean placed(Context c) {
@@ -81,7 +86,7 @@ public final class GoalWidget extends AppWidgetProvider {
             Bundle size = manager.getAppWidgetOptions(id);
             int width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
             int height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
-            float ratio = width <= 0 || height <= 0 ? 1f : width / (float)height;
+            float ratio = width <= 0 || height <= 0 ? 2f : width / (float)height;
             RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget);
             views.setImageViewBitmap(R.id.face, WidgetCanvas.render(c, state, ratio));
             views.setContentDescription(R.id.face, state.description());

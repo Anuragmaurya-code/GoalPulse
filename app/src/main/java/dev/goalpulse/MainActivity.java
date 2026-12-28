@@ -27,7 +27,7 @@ import java.util.Locale;
 
 public final class MainActivity extends Ui {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH);
-    private static final String[] TABS = {"Today", "Journal", "Widget", "Setup"};
+    private static final String[] TABS = {"Today", "Journal", "Widget", "Settings"};
     private static WeakReference<MainActivity> visible = new WeakReference<>(null);
     Store db;
     int tab, pageSize = 40;
@@ -137,15 +137,15 @@ public final class MainActivity extends Ui {
             default: today();
         }
         LinearLayout nav = row();
-        nav.setBackgroundColor(0xff0f1c25);
+        nav.setBackgroundColor(0xff0c140f);
         pad(nav, 3, 5);
         for (int i = 0; i < TABS.length; i++) {
             int dest = i;
             int color = i == tab ? MINT : SUB;
             LinearLayout item = col();
             item.setGravity(Gravity.CENTER);
-            pad(item, 0, 9);
-            tap(item, i == tab ? 0xff183635 : 0, 16, () -> navigate(dest));
+            pad(item, 0, 8);
+            tap(item, i == tab ? ACTIVE : 0, 10, () -> navigate(dest));
             put(item, icon(i, color), dp(23), dp(23), 0, 0);
             put(item, text(TABS[i], 11, color, true), WRAP, WRAP, 5, 0);
             item.setContentDescription(TABS[i]);
@@ -163,17 +163,17 @@ public final class MainActivity extends Ui {
         ImageView logo = new ImageView(this);
         logo.setImageResource(R.drawable.mark);
         put(body, logo, dp(84), dp(84), 0, 0);
-        heading("YOUR DAILY REMINDERS", "GoalPulse");
+        heading("OFFLINE   /   DAILY GOALS", "GoalPulse");
         add(body, text("Choose what you want to see each hour. You can edit these examples or start fresh.",
                 17, SUB, false), 12);
         for (boolean isJournal : new boolean[]{false, true}) {
             Goal g = Goal.sample(isJournal);
             LinearLayout c = card(16);
-            add(c, label(isJournal ? "EACH INTERVAL" : "ONCE DONE, QUIET UNTIL TOMORROW", isJournal ? LILAC : MINT), 0);
+            add(c, label(isJournal ? "EACH INTERVAL" : "DAILY GOAL", MINT), 0);
             add(c, text(g.title, 21, TEXT, true), 9);
-            add(c, text(g.prompt, 16, SUB, false), 6);
+            add(c, text(g.prompt, 15, SUB, false), 5);
         }
-        add(body, text("Every hour from 7 AM to 11 PM, every day. Add Pip to your home screen to see what’s left.", 14, SUB, false), 18);
+        add(body, text("Every hour from 7 AM to 11 PM, every day. Pick a home-screen style in Settings.", 14, SUB, false), 18);
         add(body, primary("Use these two goals", () -> start(true)), 20);
         add(body, link("Start with my own goal", () -> start(false)), 5);
         add(body, text("No account or internet needed. Notes stay on this phone.", 13, SUB, false), 10);
@@ -218,29 +218,29 @@ public final class MainActivity extends Ui {
         }
         heading(now.format(DAY).toUpperCase(Locale.ENGLISH), "Today");
         if (!all.isEmpty()) {
-            LinearLayout hero = card(17);
-            hero.setBackground(shape(0xff153533, 0xff28504a, 22));
-            add(hero, label("CURRENT PROGRESS", MINT), 0);
-            add(hero, text(count == 0 ? "No goals scheduled" : checked + " of " + count + " done", 26, TEXT, true), 7);
+            LinearLayout hero = col();
+            add(body, hero, 16);
+            LinearLayout stats = row();
+            add(hero, stats, 0);
+            flex(stats, text(count == 0 ? "Rest day" : count == checked ? "All done" :
+                    (count - checked) + " left", 26, MINT, true));
             if (count > 0) {
+                put(stats, label(checked + " / " + count + " DONE", SUB), WRAP, WRAP, 0, 0);
                 LinearLayout bar = row();
-                put(hero, bar, MATCH, dp(6), 12, 0);
-                if (checked > 0) {
-                    View filled = new View(this);
-                    filled.setBackground(shape(MINT, 0, 8));
-                    put(bar, filled, 0, MATCH, 0, checked);
-                }
-                if (count > checked) {
-                    View empty = new View(this);
-                    empty.setBackground(shape(0xff335450, 0, 8));
-                    put(bar, empty, 0, MATCH, 0, count - checked);
+                put(hero, bar, MATCH, dp(6), 10, 0);
+                int slots = Math.min(24, count);
+                for (int i=0;i<slots;i++) {
+                    if (i>0) gap(bar, 4);
+                    View segment = new View(this);
+                    segment.setBackground(shape(i < Math.round(slots * checked / (float)count) ? MINT : EDGE,0,2));
+                    put(bar,segment,0,MATCH,0,1);
                 }
             }
             if (upcoming != null) {
                 String day = upcoming.toLocalDate().equals(now.toLocalDate()) ? "" :
                         upcoming.format(DateTimeFormatter.ofPattern("EEE ", Locale.ENGLISH));
                 String summary = simultaneous > 1 ? simultaneous + " reminders" : nextGoal.title;
-                add(hero, text("Next  ·  " + day + upcoming.format(Goal.CLOCK) + "  ·  " + summary, 14, 0xffc1e1d9, false), 13);
+                add(hero, text("Next  ·  " + day + upcoming.format(Goal.CLOCK) + "  ·  " + summary, 14, SUB, false), 10);
             }
         }
         if (!Reminders.allowed(this)) {
@@ -250,12 +250,12 @@ public final class MainActivity extends Ui {
         }
         LinearLayout line = row();
         add(body, line, 14);
-        flex(line, text("My goals", 20, TEXT, true));
-        put(line, link("+  Add goal", () -> edit(new Goal())), WRAP, WRAP, 0, 0);
+        flex(line, label("GOALS", SUB));
+        put(line, link("+ Add goal", () -> edit(new Goal())), WRAP, WRAP, 0, 0);
         if (all.isEmpty()) {
             LinearLayout c = card(8);
             add(c, text("What do you want to remember?", 19, TEXT, true), 0);
-            add(c, text("Set a prompt and choose your reminder times. Pip will count it on your home screen.", 15, SUB, false), 9);
+            add(c, text("Set a prompt and choose your reminder times. The home widget will track what’s left.", 15, SUB, false), 9);
             add(c, primary("Create a goal", () -> edit(new Goal())), 16);
         }
         for (Goal g : all) if (g.id == featuredId && g.active(now.toLocalDate())) goalCard(g, now);
@@ -268,19 +268,20 @@ public final class MainActivity extends Ui {
 
     private void goalCard(Goal g, LocalDateTime now) {
         boolean active = g.active(now.toLocalDate()), done = db.done(g, now);
-        LinearLayout c = card(11);
+        LinearLayout c = card(8);
         LinearLayout header = row();
         add(c, header, 0);
-        String status = !g.enabled ? "PAUSED" : !active ? "OFF TODAY" : done ? "DONE" : "UNDONE";
-        flex(header, label(status, !active ? SUB : done ? MINT : AMBER));
-        add(c, text(g.title, 22, TEXT, true), 11);
-        add(c, text(g.prompt, 16, SUB, false), 6);
-        add(c, text(g.cadence() + "  ·  " + g.window(), 13, g.journal ? LILAC : MINT, true), 12);
+        String status = !g.enabled ? "PAUSED" : !active ? "OFF TODAY" : done ? "DONE" : "OPEN";
+        flex(header, label(status, !active ? SUB : MINT));
+        put(header, label(g.journal ? "INTERVAL" : "DAILY", SUB), WRAP, WRAP, 0, 0);
+        add(c, text(g.title, 21, done ? SUB : TEXT, true), 7);
+        add(c, text(g.prompt, 15, SUB, false), 5);
+        add(c, text(g.cadence() + "  ·  " + g.window(), 13, TEXT, false), 9);
         if (g.journal && active && g.slot(now) >= 0) {
             add(c, text(Goal.time(g.slot(now)) + " check-in", 13, SUB, false), 5);
         }
         LinearLayout actions = row();
-        add(c, actions, 14);
+        add(c, actions, 11);
         if (active) {
             if (done) {
                 flex(actions, secondary("Undo", () -> undo(g, now)));
@@ -388,45 +389,78 @@ public final class MainActivity extends Ui {
 
     private void widget() {
         boolean placed = GoalWidget.placed(this);
-        heading(placed ? "ON YOUR HOME SCREEN" : "HOME SCREEN", "Meet Pip");
-        add(body, text("Pip keeps count of today’s unfinished goals.", 16, SUB, false), 9);
-        WidgetState state = GoalWidget.snapshot(db, db.goals(), LocalDateTime.now());
-        ImageView preview = new ImageView(this);
-        preview.setImageBitmap(WidgetCanvas.render(this, state, 1f));
-        preview.setContentDescription(state.description());
-        preview.setOnClickListener(v -> openFeatured(state.featured));
-        LinearLayout line = row();
-        line.setGravity(Gravity.CENTER);
-        add(body, line, 21);
-        int size = Math.min(dp(202), getResources().getDisplayMetrics().widthPixels - dp(65));
-        put(line, preview, size, size, 0, 0);
-        if (!placed) {
-            add(body, primary("Add to home screen", () -> {
-                boolean requested = false;
-                try { requested = GoalWidget.request(this); }
-                catch (RuntimeException unsupported) { /* Use the launcher's widget picker. */ }
-                if (!requested) {
-                    new AlertDialog.Builder(this).setTitle("Add GoalPulse manually")
-                            .setMessage("Long-press an empty spot on your home screen, open Widgets, then drag the small GoalPulse widget into place.")
-                            .setPositiveButton("Got it", null).show();
-                }
-            }), 20);
-            add(body, text("You can also long-press the home screen and choose Widgets → GoalPulse.", 14, SUB, false), 10);
-        } else {
-            add(body, primary("Open today’s goals", () -> openFeatured(state.featured)), 20);
+        heading("HOME SCREEN   /   2 × 1", "Widget style");
+        WidgetState state=GoalWidget.snapshot(db,db.goals(),LocalDateTime.now());
+        LinearLayout grid = null;
+        int usable = Math.min(dp(620),getResources().getDisplayMetrics().widthPixels - dp(36));
+        int imageHeight = Math.max(dp(55), (usable - dp(26))/4);
+        for (WidgetStyle style: WidgetStyle.values()) {
+            if (style.ordinal()%2==0) {
+                grid = row();
+                grid.setBaselineAligned(false);
+                add(body,grid,style.ordinal()==0 ? 18 : 10);
+            } else gap(grid,10);
+            boolean active=state.style==style;
+            LinearLayout choice=col();
+            put(grid,choice,0,WRAP,0,1);
+            choice.setPadding(dp(4),dp(4),dp(4),dp(5));
+            choice.setBackground(shape(active ? ACTIVE : PANEL,active ? MINT : EDGE,13));
+            choice.setSelected(active);
+            choice.setFocusable(true);
+            choice.setContentDescription(style.title+(active?", selected":", select this style"));
+            ImageView image=new ImageView(this);
+            image.setImageBitmap(WidgetCanvas.render(this,state.styled(style),2f));
+            put(choice,image,MATCH,imageHeight,0,0);
+            LinearLayout caption=row();
+            pad(caption,6,6);
+            add(choice,caption,3);
+            flex(caption,text(style.title,13,active?MINT:TEXT,true));
+            View indicator=new View(this);
+            indicator.setBackground(shape(active ? MINT : 0,active ? MINT : SUB,10));
+            put(caption,indicator,dp(10),dp(10),0,0);
+            choice.setOnClickListener(v->{
+                if (style==state.style) return;
+                db.prefs.edit().putString(GoalWidget.STYLE,style.name()).apply();
+                GoalWidget.refresh(this);
+                render(true);
+            });
         }
-        LinearLayout settings = card(18);
-        android.widget.CheckBox titles = check("Show a goal name", db.prefs.getBoolean(GoalWidget.SHOW_NAME, true));
-        titles.setOnCheckedChangeListener((button, value) -> {
-            db.prefs.edit().putBoolean(GoalWidget.SHOW_NAME, value).apply();
+        String info;
+        switch(state.style) {
+            case KANYE: info="Short excerpts from Kanye West’s 2018 posts rotate with your goals."; break;
+            case KOHLI: info="Cricket prompts and changing match-day portraits. Clear the list for the winning smile."; break;
+            case TERMINAL: info="The squares fill as you check off goals. A white square marks the next step."; break;
+            default: info="The mask changes as your deadline approaches. Finish every goal to calm it down.";
+        }
+        add(body,text(info,14,SUB,false),13);
+        if (!placed) {
+            add(body,primary("Add to home screen",this::requestWidget),15);
+        } else {
+            add(body,primary("Open today’s goals",()->openFeatured(state.featured)),15);
+        }
+        divider(body,20);
+        android.widget.CheckBox titles=check("Show a goal name",db.prefs.getBoolean(GoalWidget.SHOW_NAME,true));
+        titles.setOnCheckedChangeListener((button,value)->{
+            db.prefs.edit().putBoolean(GoalWidget.SHOW_NAME,value).apply();
             GoalWidget.refresh(this);
             render(true);
         });
-        add(settings, titles, 0);
-        add(settings, text("Turn this off to show a short nudge instead. Notes and notification messages stay off the widget.", 14, SUB, false), 4);
-        add(body, label("HOW PIP REACTS", MINT), 23);
-        add(body, text("As the day goes on, Pip gets more impatient. Tap the widget to see an unfinished goal first.", 15, SUB, false), 9);
-        add(body, text("Finish every active goal to see Pip celebrate and relax. A new journal interval brings the count back up. Paused goals and days off don’t count.", 15, SUB, false), 9);
+        add(body,titles,4);
+        add(body,text("Hide the title to leave only the count and the message. Journal notes stay private.",14,SUB,false),0);
+        add(body,label("PLACEMENT",MINT),20);
+        String help=placed ? "Still seeing the old square? Long-press the widget and resize to one row, or remove and add the widget again."
+                : "You can also long-press the home screen and choose Widgets → GoalPulse.";
+        add(body,text(help,14,SUB,false),8);
+        add(body,text("The count updates when you check off a goal. Messages rotate hourly while goals are open. Tap the widget to open Today.",14,SUB,false),12);
+    }
+
+    private void requestWidget() {
+        boolean requested=false;
+        try { requested=GoalWidget.request(this); }
+        catch (RuntimeException unsupported) { /* Use the launcher's picker. */ }
+        if(!requested) new AlertDialog.Builder(this).setTitle("Add GoalPulse manually")
+                .setMessage("Long-press an empty space on your home screen, open Widgets and drag GoalPulse into place.")
+                .setPositiveButton("Got it",null).show();
     }
 
     private void openFeatured(int id) {
@@ -439,7 +473,13 @@ public final class MainActivity extends Ui {
     }
 
     private void setup() {
-        heading("GOALPULSE", "Setup");
+        heading("GOALPULSE", "Settings");
+        LinearLayout style = row();
+        pad(style,14,8);
+        tap(style,ACTIVE,12,()->navigate(2));
+        flex(style,text("Widget style",16,TEXT,true));
+        put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
+        add(body,style,18);
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
@@ -468,7 +508,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 1.1.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 1.2.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

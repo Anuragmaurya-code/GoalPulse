@@ -108,7 +108,7 @@ final class Reminders {
 
     private static Notification.Builder base(Context c, String title, String text, PendingIntent open) {
         return new Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_check)
-                .setColor(0xff48b393).setContentTitle(title).setContentText(text)
+                .setColor(0xff20ae53).setContentTitle(title).setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setCategory(Notification.CATEGORY_REMINDER)
                 .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(false);

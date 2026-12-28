@@ -20,9 +20,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 abstract class Ui extends Activity {
-    static final int BG = 0xff0b141b, PANEL = 0xff14222c, RAISED = 0xff20333e, EDGE = 0xff263945;
-    static final int TEXT = 0xfff2f7fa, SUB = 0xffaec0cb, MINT = 0xff86ebca, INK = 0xff0c2a25;
-    static final int AMBER = 0xffffbf82, PINK = 0xffffa6a6, LILAC = 0xffd5beff;
+    static final int BG = 0xff070c09, PANEL = 0xff101813, RAISED = 0xff1b2b20, EDGE = 0xff293b2e;
+    static final int TEXT = 0xfff0f7f1, SUB = 0xffa4b6a9, MINT = 0xff72ff92, INK = 0xff08200e;
+    static final int AMBER = 0xffffbd72, PINK = 0xffff9890, ACTIVE = 0xff142d1d;
     static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     LinearLayout root, body;
     ScrollView scroll;
@@ -57,7 +57,7 @@ abstract class Ui extends Activity {
         return g;
     }
     void tap(View v, int fill, int radius, Runnable action) {
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x34a0dcca), shape(fill, 0, radius),
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3372ff92), shape(fill, 0, radius),
                 shape(0xffffffff, 0, radius)));
         v.setFocusable(true);
         v.setOnClickListener(x -> action.run());
@@ -66,7 +66,8 @@ abstract class Ui extends Activity {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        if (size >= 18) t.setLetterSpacing(-.025f);
         t.setTextSize(size);
         t.setIncludeFontPadding(false);
         t.setLineSpacing(0, 1.08f);
@@ -74,26 +75,52 @@ abstract class Ui extends Activity {
     }
     TextView label(String value, int color) {
         TextView t = text(value, 11, color, true);
-        t.setLetterSpacing(.095f);
+        t.setTypeface(Typeface.MONOSPACE);
+        t.setLetterSpacing(.065f);
         return t;
     }
     void heading(String kicker, String line) {
-        add(body, label(kicker, MINT), 4);
-        add(body, text(line, 33, TEXT, true), 7);
+        LinearLayout heading = row();
+        add(body, heading, 0);
+        LinearLayout title = col();
+        flex(heading, title);
+        add(title, label(kicker, MINT), 0);
+        add(title, text(line, 30, TEXT, true), 5);
+        View pulse = new View(this) {
+            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c) {
+                p.setStrokeWidth(dp(3));
+                p.setStrokeCap(Paint.Cap.ROUND);
+                int[] bars = {4,8,15,26,14,5,11,19,10,4};
+                for(int i=0;i<bars.length;i++) {
+                    float center = getHeight()/2f;
+                    float x = dp(3+5*i);
+                    p.setColor(i<6?MINT:0xff318d49);
+                    c.drawLine(x,center-dp(bars[i])/2f,x,center+dp(bars[i])/2f,p);
+                }
+            }
+        };
+        put(heading,pulse,dp(51),dp(32),0,0);
     }
+    void divider(LinearLayout parent, int margin) {
+        View line=new View(this);
+        line.setBackgroundColor(EDGE);
+        put(parent,line,MATCH,dp(1),margin,0);
+    }
+
     LinearLayout card(int top) {
         LinearLayout c = col();
-        c.setBackground(shape(PANEL, EDGE, 22));
-        pad(c, 17, 17);
+        c.setBackground(shape(PANEL, EDGE, 13));
+        pad(c, 15, 14);
         add(body, c, top);
         return c;
     }
     TextView button(String name, int fill, int color, Runnable action) {
-        TextView t = text(name, 15, color, true);
+        TextView t = text(name, 14, color, true);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(dp(48));
-        pad(t, 10, 10);
-        tap(t, fill, 15, action);
+        pad(t, 9, 9);
+        tap(t, fill, 9, action);
         t.setAccessibilityDelegate(new View.AccessibilityDelegate() {
             @Override public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(host, info);
@@ -110,7 +137,8 @@ abstract class Ui extends Activity {
         v.setText(value);
         v.setTextSize(15);
         v.setTextColor(TEXT);
-        v.setMinHeight(dp(46));
+        v.setMinHeight(dp(48));
+        v.setButtonTintList(new ColorStateList(new int[][]{{android.R.attr.state_checked},{}},new int[]{MINT,SUB}));
         v.setChecked(checked);
         return v;
     }
@@ -122,10 +150,12 @@ abstract class Ui extends Activity {
         else { e.setMinLines(lines); e.setMaxLines(7); }
         e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
         e.setTextColor(TEXT);
-        e.setHintTextColor(0xff90a5b1);
+        e.setHintTextColor(0xff809486);
         e.setTextSize(16);
-        e.setBackground(shape(BG, EDGE, 14));
-        pad(e, 14, 14);
+                e.setBackground(shape(PANEL, EDGE, 9));
+        e.setOnFocusChangeListener((v, focused) -> v.setBackground(shape(PANEL,focused ? MINT : EDGE,9)));
+        e.setMinHeight(dp(48));
+        pad(e,12,11);
         e.setHint(hint);
         e.setText(value);
         e.setSelection(e.getText().length());
@@ -138,8 +168,8 @@ abstract class Ui extends Activity {
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         body = col();
-        int dx = Math.max(dp(19), (getResources().getDisplayMetrics().widthPixels - dp(620)) / 2);
-        body.setPadding(dx, dp(22), dx, dp(30));
+        int dx = Math.max(dp(18), (getResources().getDisplayMetrics().widthPixels - dp(620)) / 2);
+        body.setPadding(dx, dp(17), dx, dp(24));
         scroll.addView(body, new ScrollView.LayoutParams(MATCH, WRAP));
         put(root, scroll, MATCH, 0, 0, 1);
     }
@@ -164,10 +194,10 @@ abstract class Ui extends Activity {
                     c.drawLine(12, 9, 16, 9, p);
                     c.drawLine(12, 13, 15, 13, p);
                 } else if (which == 2) {
-                    c.drawRoundRect(3, 3, 21, 21, 5, 5, p);
-                    c.drawLine(8, 9, 8, 10, p);
-                    c.drawLine(16, 9, 16, 10, p);
-                    c.drawArc(8, 10, 16, 16, 18, 144, false, p);
+                    c.drawRoundRect(2, 5, 22, 19, 3, 3, p);
+                    c.drawLine(6, 10, 10, 10, p);
+                    c.drawLine(6, 14, 8, 14, p);
+                    c.drawCircle(16, 12, 2.5f, p);
                 } else {
                     for (int i = 0; i < 2; i++) {
                         int y = 7 + i * 10, x = 9 + i * 6;

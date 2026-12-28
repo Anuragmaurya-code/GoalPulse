@@ -6,117 +6,106 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
 
-/** Exercise the app's layout and atlas boundaries without an Android runtime. */
+/** Desktop adapter for the same layout, typography constraints and portrait regions. */
 public final class WidgetPreview implements WidgetArt.Surface {
-    final BufferedImage image;
-    final BufferedImage atlas;
+    final BufferedImage image, atlas;
     final Graphics2D g;
     final int width;
+    final StringBuilder rendered = new StringBuilder();
 
     WidgetPreview(BufferedImage atlas, int width) {
-        this.atlas = atlas;
-        this.width = width;
-        image = new BufferedImage(width, 400, BufferedImage.TYPE_INT_ARGB);
-        g = image.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        this.atlas=atlas;
+        this.width=width;
+        image=new BufferedImage(width,300,BufferedImage.TYPE_INT_ARGB);
+        g=image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
     }
-    void paint(int c, float stroke) {
-        g.setColor(new Color(c, true));
-        g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+    void paint(int color,float stroke) {
+        g.setColor(new Color(color,true));
+        g.setStroke(new BasicStroke(stroke,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     }
-    public void background(int a, int b, float r) {
-        g.setClip(new RoundRectangle2D.Float(0, 0, width, 400, r*2, r*2));
-        g.setPaint(new GradientPaint(0, 0, new Color(a), width*.2f, 400, new Color(b)));
-        g.fillRect(0, 0, width, 400);
+    public void background(int start,int end,float r) {
+        g.setClip(new RoundRectangle2D.Float(0,0,width,300,r*2,r*2));
+        g.setPaint(new GradientPaint(0,0,new Color(start),width*.53f,0,new Color(end)));
+        g.fillRect(0,0,width,300);
     }
-    public void disc(float x, float y, float r, int c) {
+    public void disc(float x,float y,float r,int c) {
         paint(c,0);
-        g.fill(new Ellipse2D.Float(x-r, y-r, 2*r, 2*r));
+        g.fill(new Ellipse2D.Float(x-r,y-r,r*2,r*2));
     }
-    public void line(float x, float y, float dx, float dy, float stroke, int c) {
+    public void line(float x,float y,float dx,float dy,float stroke,int c) {
         paint(c,stroke);
         g.draw(new Line2D.Float(x,y,x+dx,y+dy));
     }
-    public void ring(float x, float y, float r, float sweep, float stroke, int c) {
-        paint(c,stroke);
-        g.draw(new Arc2D.Float(x-r,y-r,2*r,2*r,90,-sweep,Arc2D.OPEN));
-    }
-    public void star(float x, float y, float r, int color) {
+    public void poly(int color,float... pts) {
+        Path2D.Float p=new Path2D.Float();
+        p.moveTo(pts[0],pts[1]);
+        for (int i=2;i<pts.length;i+=2) p.lineTo(pts[i],pts[i+1]);
+        p.closePath();
         paint(color,0);
-        Path2D.Float star = new Path2D.Float();
-        star.moveTo(x,y-r);
-        star.quadTo(x,y,x+r,y);
-        star.quadTo(x,y,x,y+r);
-        star.quadTo(x,y,x-r,y);
-        star.quadTo(x,y,x,y-r);
-        g.fill(star);
+        g.fill(p);
     }
-    public void sprite(int index, float x, float y, float size) {
-        int[] f = WidgetArt.FRAMES[index];
-        if (f[0] < 0 || f[1] < 0 || f[2] > atlas.getWidth() || f[3] > atlas.getHeight())
-            throw new AssertionError("Mascot outside source image");
-        if ((atlas.getRGB((f[0]+f[2])/2,(f[1]+f[3])/2)>>>24) < 200)
-            throw new AssertionError("Missing mascot");
-        g.drawImage(atlas,Math.round(x),Math.round(y),Math.round(x+size),Math.round(y+size),
-                f[0],f[1],f[2],f[3],null);
+    public void portrait(int index,float x,float size) {
+        int n=atlas.getWidth()/3;
+        int sx=index%3*n,sy=index/3*n;
+        if(index<0 || index>5) throw new AssertionError("Invalid portrait");
+        int y=Math.round(300-size);
+        g.drawImage(atlas,Math.round(x),y,width,300,sx+2,sy+2,sx+n-2,sy+n-2,null);
+        g.setPaint(new GradientPaint(x,0,new Color(0xff000000,true),x+size*.19f,0,new Color(0x00000000,true)));
+        g.fillRect(Math.round(x)-1,y,Math.round(size*.2f)+2,300);
     }
-    public float measure(String text, float size, boolean bold) {
-        g.setFont(new Font(Font.SANS_SERIF, bold ? Font.BOLD : Font.PLAIN, 1).deriveFont(size));
+    public float measure(String text,float size,boolean bold) {
+        g.setFont(new Font(Font.SANS_SERIF,bold?Font.BOLD:Font.PLAIN,1).deriveFont(size));
         return (float)g.getFont().getStringBounds(text,g.getFontRenderContext()).getWidth();
     }
-    public void text(String text, float x, float y, float size, boolean bold, int color) {
-        float w = measure(text,size,bold);
-        if (x < 0 || x+w > width+.1 || y-size < 0 || y+size*.32f > 400 ||
-                (width >= 625 && x+w > width-345))
-            throw new AssertionError("Text outside safe area " + text);
+    public void text(String text,float x,float y,float size,boolean bold,int color) {
+        float w=measure(text,size,bold);
+        if (x<0 || x+w>width+.2 || y-size<0 || y+size*.28f>260)
+            throw new AssertionError("Text outside safe area " + text + " " + width);
+        rendered.append(text);
         paint(color,0);
         g.drawString(text,x,y);
     }
 
     static BufferedImage paintWidget(BufferedImage atlas, WidgetState state, int width) {
-        WidgetPreview painter = new WidgetPreview(atlas,width);
-        WidgetArt.draw(painter, state,width);
+        WidgetPreview painter=new WidgetPreview(atlas,width);
+        WidgetArt.draw(painter,state,width);
         painter.g.dispose();
+        if (!painter.rendered.toString().replace(" ","").contains(state.message.replace(" ","")))
+            throw new AssertionError("Incomplete cue " + width + " " + state.message);
         return painter.image;
     }
 
+    private static WidgetState sample(WidgetStyle style,int slot,String name,int left) {
+        boolean done=slot>=14;
+        return new WidgetState(done?0:left,done?2:left+1,slot,1,done?"All done":left+" left",
+                done?"2 of 2 complete":name).styled(style);
+    }
+
     public static void main(String[] args) throws Exception {
-        BufferedImage atlas = ImageIO.read(new File(args[0]));
-        if(atlas.getWidth()!=1254 || atlas.getHeight()!=1254) throw new AssertionError("Unexpected atlas");
-        BufferedImage samples = new BufferedImage(1100, 1100, BufferedImage.TYPE_INT_RGB);
-        Graphics2D grid = samples.createGraphics();
-        grid.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        grid.setColor(new Color(0x0c1720)); grid.fillRect(0,0,1100,1100);
-        for (int i = 0; i < 16; i++) {
-            int n = i >= 14 ? 0 : i <= 3 ? 3 : i < 9 ? 2 : 1;
-            String name = n == 0 ? "3 of 3 complete" : (i%2 == 0 ? "Job switch" : "Hourly journal");
-            WidgetState state = new WidgetState(n, 3, i, 1, n == 0 ? "All done" : n + " left", name);
-            BufferedImage image = paintWidget(atlas,state,400);
-            grid.drawImage(image,13+i%4*273,13+i/4*273,255,255,null);
-            if (i == 5) ImageIO.write(paintWidget(atlas, new WidgetState(2,3,i,1,"2 left","Job switch"),400),
-                    "png",new File(args[1],"widget_preview.png"));
-            if (i == 4) ImageIO.write(paintWidget(atlas,state,800), "png",new File(args[1],"wide.png"));
-            for (int width : new int[]{364, 400, 624, 625, 650, 730, 900}) {
-                paintWidget(atlas,state,width);
-                paintWidget(atlas,new WidgetState(123,123,i,1,"123 left",
-                        "Finish all the interview questions before the end of the day"),width);
+        BufferedImage atlas=ImageIO.read(new File(args[0]));
+        if (atlas.getWidth()!=1536 || atlas.getHeight()!=1024) throw new AssertionError("Unexpected image size");
+        File out=new File(args[1]);
+        BufferedImage matrix=new BufferedImage(1250,650,BufferedImage.TYPE_INT_ARGB);
+        Graphics2D grid=matrix.createGraphics();
+        for(WidgetStyle style:WidgetStyle.values()) {
+            int index=style.ordinal();
+            WidgetState example=sample(style,new int[]{5,11,0,2}[index],
+                    index%2==0?"Job switch":"Hourly journal",index%2==0?2:1);
+            BufferedImage widget=paintWidget(atlas,example,600);
+            if(index==0) ImageIO.write(widget,"png",new File(out,"widget_preview.png"));
+            grid.drawImage(widget,10+index%2*630,10+index/2*330,null);
+            for(int slot=0;slot<16;slot++) {
+                for(int width:new int[]{495,540,600,650,750,900,1140}) {
+                    paintWidget(atlas,sample(style,slot,"",1),width);
+                    paintWidget(atlas,sample(style,slot,"Complete all the interview questions before dinner",123),width);
+                }
             }
         }
         grid.dispose();
-        ImageIO.write(samples, "png",new File(args[1],"samples.png"));
-        BufferedImage timeline = new BufferedImage(1160, 375, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D strip = timeline.createGraphics();
-        strip.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        WidgetState[] examples = {
-                new WidgetState(2, 2, 4, 1, "2 left", "Job switch"),
-                new WidgetState(1, 2, 9, 2, "1 left", "Hourly journal"),
-                new WidgetState(0, 2, 14, 0, "All done", "2 of 2 complete")};
-        for (int i=0;i<examples.length;i++)
-            strip.drawImage(paintWidget(atlas,examples[i],400),i*395,2,370,370,null);
-        strip.dispose();
-        ImageIO.write(timeline,"png",new File(args[1],"GoalPulse-widget-preview.png"));
-        System.out.println("PASS  16 faces, 7 widths, long titles and triple-digit counts");
+        ImageIO.write(matrix,"png",new File(out,"GoalPulse-styles.png"));
+        System.out.println("PASS  4 widget styles, 16 states, 7 widths, hidden and long goal names");
     }
 }

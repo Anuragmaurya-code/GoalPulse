@@ -30,15 +30,25 @@ final class GoalEditor {
         weekdays = state == null ? g.days : state.getInt("days");
         journal = state == null ? g.journal : state.getBoolean("journal");
         a.newPage();
-        a.heading("REMINDER", g.id == 0 ? "New goal" : "Edit goal");
-        LinearLayout c = a.card(18);
+        // Keep Save reachable without scrolling the long schedule form.
+        LinearLayout head=a.row();
+        head.setBackgroundColor(BG);
+        a.pad(head,12,7);
+        a.put(head,a.link("Cancel",this::close),WRAP,WRAP,0,0);
+        TextView pageTitle=a.text(g.id==0?"New goal":"Edit goal",19,TEXT,true);
+        pageTitle.setGravity(android.view.Gravity.CENTER);
+        a.flex(head,pageTitle);
+        TextView saveButton=a.primary("Save",this::save);
+        a.put(head,saveButton,a.dp(75),WRAP,0,0);
+        a.root.addView(head,0,new LinearLayout.LayoutParams(MATCH,WRAP));
+        LinearLayout c=a.body;
         a.add(c, a.label("GOAL NAME", SUB), 0);
         title = a.field(state == null ? g.title : state.getString("title"), "Job switch", 60, 1);
         a.add(c, title, 8);
-        a.add(c, a.label("NOTIFICATION MESSAGE", SUB), 16);
+        a.add(c, a.label("NOTIFICATION MESSAGE", SUB), 15);
         prompt = a.field(state == null ? g.prompt : state.getString("prompt"), "Did you prepare for your job switch?", 500, 2);
         a.add(c, prompt, 8);
-        a.add(c, a.label("WHEN TO RESET", SUB), 18);
+        a.add(c, a.label("RESET", MINT), 18);
         LinearLayout mode = a.row();
         a.add(c, mode, 9);
         modeDaily = a.secondary("Daily goal", () -> choose(false));
@@ -46,16 +56,25 @@ final class GoalEditor {
         a.flex(mode, modeDaily);
         a.gap(mode, 7);
         a.flex(mode, modeJournal);
-        modeDetail = a.text("", 14, SUB, false);
+        modeDetail = a.text("", 13, SUB, false);
         a.add(c, modeDetail, 10);
         choose(journal);
 
-        LinearLayout timing = a.card(13);
+        a.divider(a.body,17);
+        LinearLayout timing = a.body;
+        LinearLayout schedule=a.row();
+        a.add(timing,schedule,5);
+        a.flex(schedule,a.label("SCHEDULE",MINT));
+        a.put(schedule,a.link("Full day",()->{
+            first=0;
+            last=1439;
+            refreshTimes();
+        }),WRAP,WRAP,0,0);
         LinearLayout times = a.row();
         a.add(timing, times, 0);
         a.flex(times, a.label("FIRST ALERT", SUB));
         a.gap(times, 8);
-        a.flex(times, a.label("LAST ALLOWED", SUB));
+        a.flex(times, a.label("END TIME", SUB));
         LinearLayout buttons = a.row();
         a.add(timing, buttons, 7);
         firstButton = a.secondary(Goal.time(first), () -> time(true));
@@ -63,19 +82,14 @@ final class GoalEditor {
         a.flex(buttons, firstButton);
         a.gap(buttons, 8);
         a.flex(buttons, lastButton);
-        a.add(timing, a.link("Use full day  ·  12 AM to 11:59 PM", () -> {
-            first = 0;
-            last = 1439;
-            refreshTimes();
-        }), 2);
-        a.add(timing, a.label("REPEAT EVERY", SUB), 8);
+        a.add(timing,a.label("REPEAT EVERY",SUB),15);
         LinearLayout repeat = a.row();
         a.add(timing, repeat, 8);
         interval = a.field(state == null ? String.valueOf(g.every) : state.getString("every"), "60", 4, 1);
         interval.setInputType(InputType.TYPE_CLASS_NUMBER);
-        a.put(repeat, interval, a.dp(93), WRAP, 0, 0);
+        a.put(repeat, interval, a.dp(80), WRAP, 0, 0);
         a.gap(repeat, 13);
-        a.flex(repeat, a.text("minutes  ·  15 to 1440", 14, SUB, false));
+        a.flex(repeat, a.text("minutes   (15–1440)", 14, SUB, false));
         LinearLayout presets = a.row();
         a.add(timing, presets, 10);
         for (int m : new int[]{30, 60, 90, 120}) {
@@ -85,8 +99,8 @@ final class GoalEditor {
             a.pad(set, 2, 6);
             a.flex(presets, set);
         }
-        a.add(timing, a.text("Alerts start at the first time and repeat through the last allowed minute. Use the same time for one daily alert.", 13, SUB, false), 12);
-        a.add(timing, a.label("REMINDER DAYS", SUB), 18);
+        a.add(timing, a.text("For one daily alert, set both times to the same minute.", 13, SUB, false), 12);
+        a.add(timing, a.label("DAYS", MINT), 18);
         LinearLayout week = a.row();
         a.add(timing, week, 9);
         String[] names = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
@@ -104,24 +118,22 @@ final class GoalEditor {
         updateDays();
         LinearLayout options = a.card(13);
         enabled = a.check("Active", state == null ? g.enabled : state.getBoolean("enabled"));
-        a.add(options, enabled, 8);
-        a.add(options, a.text("Pause a goal to hide it and stop its reminders.", 14, SUB, false), 0);
-        a.add(a.body, a.primary(g.id == 0 ? "Create goal" : "Save changes", this::save), 18);
-        a.add(a.body, a.link("Cancel", this::close), 5);
+        a.add(options, enabled, 0);
+        a.add(options, a.text("Switch off to pause reminders and remove this goal from the widget.", 14, SUB, false), 0);
         if (g.id != 0) a.add(a.body, a.button("Delete goal", 0, PINK, this::delete), 8);
     }
 
     private void style(TextView v, boolean chosen) {
-        v.setBackground(a.shape(chosen ? MINT : RAISED, 0, 13));
-        v.setTextColor(chosen ? INK : TEXT);
+        v.setBackground(a.shape(chosen ? ACTIVE : PANEL, chosen ? MINT : EDGE, 9));
+        v.setTextColor(chosen ? MINT : SUB);
         v.setSelected(chosen);
     }
     private void choose(boolean value) {
         journal = value;
         style(modeDaily, !value);
         style(modeJournal, value);
-        modeDetail.setText(value ? "Each alert opens a fresh check-in. Saving a note checks off just that interval."
-                : "Remind me until I check it off. Start again the next scheduled day.");
+        modeDetail.setText(value ? "Each reminder opens a fresh check-in."
+                : "Checking off this goal stops today’s reminders.");
     }
     private void updateDays() {
         for (int i = 0; i < days.length; i++) style(days[i], (weekdays & (1 << i)) != 0);
