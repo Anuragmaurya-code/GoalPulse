@@ -1,0 +1,152 @@
+package dev.goalpulse;
+
+import android.content.ContentValues;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Short, serialized reads and writes on the app's main thread. Images never enter the database. */
+final class Store extends SQLiteOpenHelper {
+    private static Store instance;
+    final SharedPreferences prefs;
+    static Store get(Context c) {
+        if (instance == null) instance = new Store(c.getApplicationContext());
+        return instance;
+    }
+
+    private Store(Context c) {
+        super(c, "pulse.db", null, 1);
+        prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    @Override public void onCreate(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE goals (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, prompt TEXT,"
+                + " first INTEGER, last INTEGER, every INTEGER, days INTEGER, enabled INTEGER,"
+                + " pinned INTEGER, journal INTEGER, sent INTEGER)");
+        db.execSQL("CREATE TABLE entries (goal INTEGER, slot TEXT, title TEXT, note TEXT,"
+                + " recorded INTEGER, PRIMARY KEY(goal, slot))");
+        db.execSQL("CREATE INDEX recent ON entries(recorded DESC)");
+    }
+
+    @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        throw new IllegalStateException("Unsupported database migration");
+    }
+
+    List<Goal> goals() {
+        List<Goal> result = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM goals ORDER BY id", null)) {
+            while (c.moveToNext()) {
+                Goal g = new Goal();
+                g.id = c.getInt(0);
+                g.title = c.getString(1);
+                g.prompt = c.getString(2);
+                g.first = c.getInt(3);
+                g.last = c.getInt(4);
+                g.every = c.getInt(5);
+                g.days = c.getInt(6);
+                g.enabled = c.getInt(7) != 0;
+                g.pinned = c.getInt(8) != 0;
+                g.journal = c.getInt(9) != 0;
+                g.sentThrough = c.getLong(10);
+                result.add(g);
+            }
+        }
+        return result;
+    }
+
+    Goal find(int id) {
+        for (Goal g : goals()) if (g.id == id) return g;
+        return null;
+    }
+
+    int pinsExcept(int id) {
+        int count = 0;
+        for (Goal g : goals()) if (g.id != id && g.pinned) count++;
+        return count;
+    }
+
+    void save(Goal g) {
+        ContentValues cv = new ContentValues();
+        cv.put("title", g.title);
+        cv.put("prompt", g.prompt);
+        cv.put("first", g.first);
+        cv.put("last", g.last);
+        cv.put("every", g.every);
+        cv.put("days", g.days);
+        cv.put("enabled", g.enabled);
+        cv.put("pinned", g.pinned);
+        cv.put("journal", g.journal);
+        // An edit or a new goal never generates reminders for an elapsed interval.
+        g.sentThrough = Goal.stamp(LocalDateTime.now()) - (g.id == 0 ? 1 : 0);
+        cv.put("sent", g.sentThrough);
+        if (g.id == 0) g.id = (int) getWritableDatabase().insertOrThrow("goals", null, cv);
+        else getWritableDatabase().update("goals", cv, "id=?", new String[]{"" + g.id});
+    }
+
+    void delivered(Goal g, long stamp) {
+        if (stamp == g.sentThrough) return;
+        g.sentThrough = stamp;
+        ContentValues cv = new ContentValues();
+        cv.put("sent", stamp);
+        getWritableDatabase().update("goals", cv, "id=?", new String[]{"" + g.id});
+    }
+
+    void deleteGoal(int id) {
+        getWritableDatabase().delete("goals", "id=?", new String[]{"" + id});
+    }
+
+    static final class Entry {
+        final int id;
+        final String key, title, note;
+        final long when;
+        Entry(int id, String key, String title, String note, long when) {
+            this.id = id;
+            this.key = key;
+            this.title = title;
+            this.note = note;
+            this.when = when;
+        }
+
+        static Entry from(Cursor c) {
+            return new Entry(c.getInt(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4));
+        }
+    }
+
+    Entry entry(int id, String key) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT * FROM entries WHERE goal=? AND slot=?",
+                new String[]{"" + id, key})) {
+            return c.moveToFirst() ? Entry.from(c) : null;
+        }
+    }
+
+    boolean done(Goal g, LocalDateTime now) { return entry(g.id, g.key(now)) != null; }
+
+    void mark(int id, String key, String title, String note) {
+        Entry old = entry(id, key);
+        ContentValues cv = new ContentValues();
+        cv.put("goal", id);
+        cv.put("slot", key);
+        cv.put("title", title);
+        cv.put("note", note);
+        cv.put("recorded", old == null ? System.currentTimeMillis() : old.when);
+        getWritableDatabase().replaceOrThrow("entries", null, cv);
+    }
+
+    void unmark(int id, String key) {
+        getWritableDatabase().delete("entries", "goal=? AND slot=?", new String[]{"" + id, key});
+    }
+
+    List<Entry> recent(int limit) {
+        List<Entry> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT * FROM entries ORDER BY recorded DESC, goal DESC LIMIT " + limit, null)) {
+            while (c.moveToNext()) out.add(Entry.from(c));
+        }
+        return out;
+    }
+}

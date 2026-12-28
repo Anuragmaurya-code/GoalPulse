@@ -13,3 +13,6 @@ local.properties
 *.key
 keystore.properties
 .DS_Store
+*key-password*
+*KeyPassword*
+*.pkcs12
