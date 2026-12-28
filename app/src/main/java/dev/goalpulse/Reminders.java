@@ -81,6 +81,20 @@ final class Reminders {
         channel(c);
         boolean notify = allowed(c);
         LocalDateTime now = LocalDateTime.now();
+        if (db.focus()) {
+            schedule(c, db.started() ? FocusDay.next(now) : null);
+            if (!db.prefs.getBoolean("runningFocus",false) && db.started()) {
+                for (Goal g:db.goals()) cancel(c,g.id);
+                db.prefs.edit().putBoolean("runningFocus",true).apply();
+            }
+            FocusAlerts.sync(c,db,now);
+            GoalWidget.refresh(c);
+            return;
+        }
+        if (db.prefs.getBoolean("runningFocus",false)) {
+            FocusAlerts.clear(c);
+            db.prefs.edit().putBoolean("runningFocus",false).apply();
+        }
         List<Goal> goals = db.goals();
         LocalDateTime next = null;
         for (Goal g : goals) {
@@ -147,6 +161,7 @@ final class Reminders {
         String type = event.getAction();
         if (!DONE.equals(type) && !NOTE.equals(type)) return;
         Store db = Store.get(c);
+        if (db.focus()) return;
         Goal g = db.find(event.getIntExtra("id", -1));
         if (g == null || !g.enabled) return;
         String key = event.getStringExtra("key");
@@ -187,6 +202,7 @@ final class Reminders {
 
     static void test(Context c) {
         if (!allowed(c)) return;
+        if (Store.get(c).focus()) { FocusAlerts.test(c,Store.get(c)); return; }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), IMMUTABLE);
         try {
             c.getSystemService(NotificationManager.class).notify(-1, base(c, "GoalPulse",

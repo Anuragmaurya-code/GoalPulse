@@ -1,53 +1,56 @@
 # GoalPulse
 
-An offline Android reminder app with a compact 2 × 1 home-screen widget, local journal and dark green interface. Set your own alert text and schedule. Tap the widget to open Today with the featured goal at the top.
+An offline Android app for answering one question each hour. **How did you spend the last hour on your main goal?** It starts with Job switch. You can rename the goal at any time.
 
-<img src="app/src/main/res/drawable-nodpi/widget_preview.png" alt="Doctor Doom widget with two remaining goals" width="320">
+<img src="app/src/main/res/drawable-nodpi/widget_preview.png" width="320" alt="Doctor Doom pointing to his watch beside the job switch reminder">
 
-## Choose your widget
+## Getting started
 
-1. Open **Settings → Widget style** or the **Widget** tab. Select a preview to update all existing GoalPulse widgets. The app remembers your choice.
-2. Choose **Add to home screen**. If the launcher does not show a prompt, long-press an empty space and select **Widgets → GoalPulse**.
-3. If an older placement still occupies two rows, resize it to a single row. If your launcher won't resize, remove only the widget and add it again. The launcher decides how many cells it reserves.
-4. To keep goal names private, switch off **Show a goal name**. The remaining count and prompt stay visible. Your notification text and journal entries are separate.
+1. Install the [signed APK from the latest release](https://github.com/Anuragmaurya-code/GoalPulse/releases/latest). On a first install choose **Start hourly check-ins**.
+2. Allow notifications. For precise timing, open **Settings → Alarms & reminders** and allow GoalPulse. The app uses approximate alarms if that access is unavailable.
+3. Tap **Test now** or **Test in 1 min** in Settings. For a pop-up on an unlocked phone, enable floating notifications for the **Goal reminders** channel. Device settings, notification permissions and Do Not Disturb can affect delivery.
+4. Open **Widget → Add to home screen**, or long-press the launcher and select **Widgets → GoalPulse**.
+
+## Hourly focus
+
+There are 17 check-ins every day, on the hour from 7 AM through 11 PM in the phone’s local time. Each prompt refers to the preceding hour. The 7 AM check-in is for 6–7 AM.
+
+- Open **Today** or tap **Log** on a reminder. Choose one main activity, optionally write a note, and tap Save.
+- DSA, Backend / Spring Boot, System Design, Job Applications and Interview Preparation count as productive. Office / Personal and Wasted Hour have separate totals. One choice records one block. The app does not measure time in other apps.
+- Use **Missed** or tap a time in the timeline to catch up. At 8 PM you can log 5 PM for the 4–5 PM block. The 8 PM check-in stays open. All elapsed slots for today are available, even if you set up GoalPulse later in the day.
+- Open counts include this hour when it is due. A blank hour becomes missed when the next hour begins. A missed check-in never counts as a wasted hour.
+- Edit or remove today’s entries until midnight. After that the day starts fresh and saved hours stay in **Journal → Hourly log**. Future hours and past days are closed for entry.
+
+The hourly alert has changing portraits and prompts. Tap it to log the indicated hour. A quiet ongoing card shows progress and a shortcut to check in. Turn it off in **Settings → Ongoing progress notification**. Android controls whether these cards float or can be dismissed. At 11 PM the last reminder includes a daily report. Expand it to see the breakdown and most common activity. The report updates when you save an hour before midnight.
+
+## Widget
+
+There is one 2 × 1 widget. Choose **Settings → Widget style**. All placements use that choice. **Show a goal name** controls title visibility on the widget. Notes stay in the app.
 
 | Style | What appears |
 | --- | --- |
-| Doctor Doom | A green hood, a steel mask and short directives. The eyes change with urgency. |
-| Virat Kohli | Monochrome cricket portraits and original prompts about focus and finishing the chase. |
+| Doctor Doom | Twelve illustrated scenes, from a ticking watch to a facepalm, trophy or coffee break. Open **Explore 12 moods** to see them. |
+| Virat Kohli | Monochrome cricket portraits with original prompts. |
 | Kanye West | Monochrome portraits with short excerpts from his 2018 posts. |
-| Terminal | A progress grid and minimal prompts. Each lit square represents part of the day’s progress. |
+| Terminal | A grid that fills with progress. |
+
+In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom reacts to unlogged hours, productive streaks and the activity you select. The other three visual styles retain their original artwork and copy. The launcher chooses exact sizing. Long names may be shortened.
 
 The portraits are generated illustrations. This is an independent fan project. The cricket prompts are original app copy. Sources for the short Kanye West post excerpts include [Hot 97](https://www.hot97.com/news/kanye-west-is-back-on-twitter-speaking-facts-photos/), [GOOD](https://www.good.is/kanye-returns-to-twitter-with-advice/) and the [2018 post archive](https://yecombinator.com/years/2018). The posts are bundled with the app for offline use.
 
-Each active goal for today counts once, even before its first alert. Days off and paused goals are excluded. Each style has fourteen rotating messages. The widget switches to an all-done state after the last checkmark. Undo or a fresh journal interval brings the count back up.
+## Updating from 1.x
 
-## Set up reminders
+Install over the existing signed app to retain data. **Do not uninstall first**. Version 2 adds a new hourly log alongside your existing goals and entries. Hourly focus starts by default with the Job switch goal. Separate schedules pause so the two modes do not send duplicate alerts. Previous records stay under **Journal → Separate goals**.
 
-Choose the starter pair or add a goal. Set its title, notification message, reminder days, interval and time window. Allow notifications and, if offered, **Alarms & reminders** under **Settings**. Try **Test in 1 min** with the phone locked.
+- **Settings → Change main goal** changes the title for upcoming logs. Saved hours keep their original titles.
+- **Settings → Use separate goals** resumes the earlier goal list and custom schedules. Use **Settings → Use hourly focus** to switch back. Both modes keep their history.
+- In separate goals mode, a daily checkmark lasts until midnight. Each interval resets at the next scheduled alert. Separate goals retain custom days, times, messages, inline replies and notification checkmarks. The new same-day timeline belongs to hourly focus.
 
-## Two reminder modes
+## Reliability and privacy
 
-| Example | Reset rule | What happens |
-| --- | --- | --- |
-| Job switch | Daily goal | Reminders stop when you check it off. It opens again on the next scheduled day. |
-| Hourly journal | Each interval | Each new interval opens a fresh check-in. Saving a note checks off only the current interval. |
+The app has no internet permission, login, analytics, ads, cloud sync or wallpaper access. The SQLite database is private to the app. Android backup is disabled. Uninstalling clears local history.
 
-Both examples start at 7 AM and end at 11 PM every day, for up to 17 reminders per goal. Intervals range from 15 to 1,440 minutes. Times use the phone’s time zone. The first time anchors the schedule. The last minute is inclusive when it falls on an interval. Select the same first and last time for one alert per day. Choose **Use full day** for a 24-hour window.
-
-Tap a notification to add a note, reply directly, or check off the goal. The **Journal** tab lets you review, edit or delete saved entries.
-
-## Upgrading from 1.0 or 1.1
-
-Install the signed update over the existing app. The app keeps the same package and database schema. Your goals, check-ins and schedules stay in place. Older widgets default to Doctor Doom. The wallpaper feature and its permission have been removed. If an earlier image remains on the lock screen, select a different image in your phone’s wallpaper settings.
-
-## Storage and delivery
-
-The app has no internet permission, login, ads, analytics or cloud sync. Goals and entries are in app-private SQLite. Android backup is disabled. Uninstalling removes local history. The widget shows the count, a short built-in message and an optional title. Journal text and notification prompts stay off it.
-
-One AlarmManager wake-up handles simultaneous prompts. Each goal reuses its notification. Late wake-ups process only the latest eligible prompt inside the time window. Reboot, app updates and time changes trigger rescheduling. Cosmetic widget refreshes use an inexact non-waking alarm, so Android can defer them while asleep. Checking off a goal directly refreshes the widget.
-
-If reminders run late on POCO or Xiaomi devices, check **Settings → Apps → Permissions → Background autostart** and the app’s battery settings. Menu names vary by version. Reopen the app after a force stop. After a reboot, unlock the phone to make local data available.
+AlarmManager schedules the next local alert with an inexact fallback. It reschedules after reboot and unlock, app updates and clock or time-zone changes. A delayed wake posts the current prompt instead of sending a backlog. The timeline keeps earlier gaps available. On POCO and Xiaomi devices, if alerts arrive late, check Background autostart and battery restrictions for GoalPulse. Reopen the app after a force stop.
 
 ## Build and test
 
@@ -70,9 +73,9 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
-- Add two goals and verify the count drops from two to one after a notification check-in. Tap the widget to see the remaining goal first.
-- Complete both and check that the all-done view appears. Undo one and verify that the count returns. Try the title privacy switch.
-- Confirm a journal task reopens at its next interval. Pause a goal and verify it leaves the count.
-- Resize and remove the widget, then verify reminders still arrive. Reboot and unlock to check rescheduling.
+- Upgrade over 1.2.0 with a saved check-in. Confirm that it remains in the separate journal.
+- At 8 PM fill in 5 PM. Check the current slot is still open and both times can be logged independently. Try editing and removing a check-in.
+- Confirm the 11 PM report and fresh timeline after midnight. Leave an editor open across midnight and verify it cannot backdate an entry.
+- Switch widget styles, test alerts with the screen locked and restart the device to check rescheduling.
 
 [Android widgets](https://developer.android.com/develop/ui/views/appwidgets) · [Alarm scheduling](https://developer.android.com/develop/background-work/services/alarms) · [Notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)

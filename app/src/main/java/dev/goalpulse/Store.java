@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "pulse.db", null, 1);
+        super(c, "pulse.db", null, 2);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
             prefs.edit().remove("wall").remove("theme").remove("position").remove("wallError")
@@ -35,10 +36,52 @@ final class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE entries (goal INTEGER, slot TEXT, title TEXT, note TEXT,"
                 + " recorded INTEGER, PRIMARY KEY(goal, slot))");
         db.execSQL("CREATE INDEX recent ON entries(recorded DESC)");
+        addFocus(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        throw new IllegalStateException("Unsupported database migration");
+        if (oldVersion<2) addFocus(db);
+    }
+
+    private static void addFocus(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE focus_log (day TEXT NOT NULL, hour INTEGER NOT NULL CHECK(hour BETWEEN 7 AND 23),"
+                +" activity INTEGER NOT NULL CHECK(activity BETWEEN 0 AND 6), goal TEXT NOT NULL, note TEXT NOT NULL,"
+                +" PRIMARY KEY(day,hour))");
+    }
+
+    boolean focus() { return prefs.getBoolean("focusMode",true); }
+    boolean started() { return prefs.getBoolean("started",false); }
+    String primary() { return prefs.getString("focusTitle","Job switch"); }
+
+    private List<FocusDay.Log> logs(String suffix,String... args) {
+        List<FocusDay.Log> result=new ArrayList<>();
+        try (Cursor c=getReadableDatabase().rawQuery("SELECT day,hour,activity,goal,note FROM focus_log "+suffix,args)) {
+            while (c.moveToNext()) result.add(new FocusDay.Log(LocalDate.parse(c.getString(0)),c.getInt(1),
+                    c.getInt(2),c.getString(3),c.getString(4)));
+        }
+        return result;
+    }
+    FocusDay focusDay(LocalDateTime now) {
+        return new FocusDay(now,primary(),logs("WHERE day=?",now.toLocalDate().toString()));
+    }
+    List<FocusDay.Log> history(int limit) {
+        return logs("ORDER BY day DESC,hour DESC LIMIT ?",String.valueOf(limit));
+    }
+    boolean saveHour(FocusDay.Log log) {
+        if (!focus() || !FocusDay.available(log.day,log.hour,LocalDateTime.now())) return false;
+        ContentValues cv=new ContentValues();
+        cv.put("day",log.day.toString());
+        cv.put("hour",log.hour);
+        cv.put("activity",log.activity);
+        cv.put("goal",log.goal);
+        cv.put("note",log.note);
+        getWritableDatabase().replaceOrThrow("focus_log",null,cv);
+        return true;
+    }
+    void removeHour(FocusDay.Log log) {
+        if (FocusDay.available(log.day,log.hour,LocalDateTime.now()))
+            getWritableDatabase().delete("focus_log","day=? AND hour=?",
+                    new String[]{log.day.toString(),String.valueOf(log.hour)});
     }
 
     List<Goal> goals() {

@@ -34,10 +34,31 @@ public final class MainActivity extends Ui {
     private int featuredId;
     GoalEditor editor;
     private Intent pendingOpen;
+    private FocusUi focus;
+    private boolean showSeparate;
+    private final Runnable hourChange=new Runnable(){
+        @Override public void run() {
+            if (visible.get()!=MainActivity.this) return;
+            Reminders.sync(MainActivity.this);
+            refreshIfVisible();
+            watchClock();
+        }
+    };
+
+    private void watchClock() {
+        root.removeCallbacks(hourChange);
+        if (db.focus()) {
+            LocalDateTime now=LocalDateTime.now();
+            long elapsed=(now.getMinute()*60L+now.getSecond())*1000+now.getNano()/1000000;
+            root.postDelayed(hourChange,3600020L-elapsed);
+        }
+    }
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         db = Store.get(this);
+        focus=new FocusUi(this);
+        showSeparate=!db.focus();
         root = col();
         root.setBackgroundColor(BG);
         if (Build.VERSION.SDK_INT >= 30) {
@@ -57,6 +78,8 @@ public final class MainActivity extends Ui {
         if (state == null) pendingOpen = getIntent();
         else {
             tab = state.getInt("tab");
+            showSeparate=state.getBoolean("separate",!db.focus());
+            focus.restore(state);
             if (state.containsKey("edit")) {
                 int id = state.getInt("edit");
                 Goal g = id == 0 ? new Goal() : db.find(id);
@@ -68,17 +91,21 @@ public final class MainActivity extends Ui {
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("tab", tab);
+        state.putBoolean("separate",showSeparate);
+        focus.keep(state);
         if (editor != null) editor.keep(state);
     }
 
     @Override protected void onResume() {
         super.onResume();
         visible = new WeakReference<>(this);
+        watchClock();
         Reminders.sync(this);
         refreshIfVisible();
         if (pendingOpen != null) handleOpen();
     }
     @Override protected void onPause() {
+        root.removeCallbacks(hourChange);
         visible.clear();
         super.onPause();
     }
@@ -90,11 +117,21 @@ public final class MainActivity extends Ui {
     private void handleOpen() {
         Intent event = pendingOpen;
         pendingOpen = null;
+        if (FocusAlerts.OPEN.equals(event.getAction())) {
+            if (!db.focus() || !db.started()) return;
+            focus.missedOnly=event.getBooleanExtra("missed",false);
+            navigate(0);
+            int hour=event.getIntExtra("hour",-1);
+            if (hour>=0 && LocalDate.now().toString().equals(event.getStringExtra("day")))
+                focus.edit(LocalDate.now(),hour);
+            else if (hour>=0) toast("That day has ended. Here is today’s timeline.");
+            return;
+        }
         if (GoalWidget.OPEN.equals(event.getAction())) {
             openFeatured(event.getIntExtra("featured", 0));
             return;
         }
-        if (!Reminders.OPEN.equals(event.getAction())) return;
+        if (!Reminders.OPEN.equals(event.getAction()) || db.focus()) return;
         Goal g = db.find(event.getIntExtra("id", -1));
         LocalDateTime now = LocalDateTime.now();
         if (g == null || !g.active(now.toLocalDate())) return;
@@ -118,6 +155,8 @@ public final class MainActivity extends Ui {
     }
     void navigate(int dest) {
         editor = null;
+        if (dest==1) showSeparate=!db.focus();
+        if (dest==0) watchClock();
         tab = dest;
         render(false);
     }
@@ -126,15 +165,15 @@ public final class MainActivity extends Ui {
         render(true);
     }
 
-    private void render(boolean preserve) {
+    void render(boolean preserve) {
         int y = preserve && scroll != null ? scroll.getScrollY() : 0;
         newPage();
-        if (!db.prefs.getBoolean("started", false)) { welcome(); return; }
+        if (!db.started()) { if (db.focus()) focus.welcome(); else welcome(); return; }
         switch (tab) {
             case 1: journal(); break;
             case 2: widget(); break;
             case 3: setup(); break;
-            default: today();
+            default: if (db.focus()) focus.today(); else today();
         }
         LinearLayout nav = row();
         nav.setBackgroundColor(0xff0c140f);
@@ -350,6 +389,16 @@ public final class MainActivity extends Ui {
 
     private void journal() {
         heading("SAVED ON THIS PHONE", "Journal");
+        LinearLayout tabs=row();
+        add(body,tabs,15);
+        flex(tabs,button("Hourly log",showSeparate?RAISED:MINT,showSeparate?TEXT:INK,()->{
+            showSeparate=false; pageSize=40; render(false);
+        }));
+        gap(tabs,7);
+        flex(tabs,button("Separate goals",showSeparate?MINT:RAISED,showSeparate?INK:TEXT,()->{
+            showSeparate=true; pageSize=40; render(false);
+        }));
+        if (!showSeparate) {focus.history(); return;}
         List<Store.Entry> list = db.recent(pageSize + 1);
         if (list.isEmpty()) {
             add(body, text("Check off a goal or reply to a reminder. Your entries will appear here, newest first.", 16, SUB, false), 18);
@@ -430,13 +479,14 @@ public final class MainActivity extends Ui {
             case KANYE: info="Short excerpts from Kanye West’s 2018 posts rotate with your goals."; break;
             case KOHLI: info="Cricket prompts and changing match-day portraits. Clear the list for the winning smile."; break;
             case TERMINAL: info="The squares fill as you check off goals. A white square marks the next step."; break;
-            default: info="The mask changes as your deadline approaches. Finish every goal to calm it down.";
+            default: info="Doom reacts to your check-ins. A missed hour is different from an hour you mark as wasted.";
         }
         add(body,text(info,14,SUB,false),13);
+        if (state.style==WidgetStyle.DOOM) add(body,link("Explore 12 moods",focus::gallery),3);
         if (!placed) {
             add(body,primary("Add to home screen",this::requestWidget),15);
         } else {
-            add(body,primary("Open today’s goals",()->openFeatured(state.featured)),15);
+            add(body,primary("Open Today",()->openFeatured(state.featured)),15);
         }
         divider(body,20);
         android.widget.CheckBox titles=check("Show a goal name",db.prefs.getBoolean(GoalWidget.SHOW_NAME,true));
@@ -451,7 +501,7 @@ public final class MainActivity extends Ui {
         String help=placed ? "Still seeing the old square? Long-press the widget and resize to one row, or remove and add the widget again."
                 : "You can also long-press the home screen and choose Widgets → GoalPulse.";
         add(body,text(help,14,SUB,false),8);
-        add(body,text("The count updates when you check off a goal. Messages rotate hourly while goals are open. Tap the widget to open Today.",14,SUB,false),12);
+        add(body,text(db.focus()?"The count includes this hour and any earlier gaps. Tap to open Today.":"Tap the widget to open Today.",14,SUB,false),12);
     }
 
     private void requestWidget() {
@@ -469,6 +519,7 @@ public final class MainActivity extends Ui {
             return;
         }
         featuredId = id;
+        focus.missedOnly=false;
         navigate(0);
     }
 
@@ -480,10 +531,11 @@ public final class MainActivity extends Ui {
         flex(style,text("Widget style",16,TEXT,true));
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
+        focus.settings();
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
-                "Receive your own prompt. You can write a note or check off the goal from the notification.",
+                db.focus()?"For pop-up reminders, allow floating notifications for Goal reminders in Android settings.":"Write a note or check off a goal from its notification.",
                 allowed ? "Notification settings" : "Enable notifications", this::notificationSettings, allowed);
         if (allowed) {
             LinearLayout tests = row();
@@ -508,7 +560,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 1.2.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.0.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {
@@ -532,7 +584,7 @@ public final class MainActivity extends Ui {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == 41 && editor == null) changed();
     }
-    private void notificationSettings() {
+    void notificationSettings() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                 != PackageManager.PERMISSION_GRANTED &&
                 (!db.prefs.getBoolean("requested", false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
@@ -548,7 +600,7 @@ public final class MainActivity extends Ui {
         }
         openSettings(i);
     }
-    private void exactSettings() {
+    void exactSettings() {
         if (Build.VERSION.SDK_INT >= 31)
             openSettings(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName())));
     }

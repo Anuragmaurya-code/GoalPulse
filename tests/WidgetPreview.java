@@ -88,6 +88,18 @@ public final class WidgetPreview implements WidgetArt.Surface {
         BufferedImage atlas=ImageIO.read(new File(args[0]));
         if (atlas.getWidth()!=1536 || atlas.getHeight()!=1024) throw new AssertionError("Unexpected image size");
         File out=new File(args[1]);
+        BufferedImage panels=new BufferedImage(1500,1020,BufferedImage.TYPE_INT_RGB);
+        Graphics2D cards=panels.createGraphics();
+        cards.setColor(new Color(0x14201b));
+        cards.fillRect(0,0,1500,1020);
+        cards.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        for(int m=0;m<12;m++) {
+            WidgetState sample=sample(WidgetStyle.DOOM,m,"Job switch",1+m%3);
+            BufferedImage panel=paintWidget(atlas,sample,600);
+            cards.drawImage(panel,18+m%3*494,18+m/3*250,476,238,null);
+        }
+        cards.dispose();
+        ImageIO.write(panels,"png",new File(out,"GoalPulse-Doom.png"));
         BufferedImage matrix=new BufferedImage(1250,650,BufferedImage.TYPE_INT_ARGB);
         Graphics2D grid=matrix.createGraphics();
         for(WidgetStyle style:WidgetStyle.values()) {
@@ -95,7 +107,7 @@ public final class WidgetPreview implements WidgetArt.Surface {
             WidgetState example=sample(style,new int[]{5,11,0,2}[index],
                     index%2==0?"Job switch":"Hourly journal",index%2==0?2:1);
             BufferedImage widget=paintWidget(atlas,example,600);
-            if(index==0) ImageIO.write(widget,"png",new File(out,"widget_preview.png"));
+            if(index==0) ImageIO.write(paintWidget(atlas,sample(style,3,"Job switch",1),600),"png",new File(out,"widget_preview.png"));
             grid.drawImage(widget,10+index%2*630,10+index/2*330,null);
             for(int slot=0;slot<16;slot++) {
                 for(int width:new int[]{495,540,600,650,750,900,1140}) {
@@ -105,6 +117,16 @@ public final class WidgetPreview implements WidgetArt.Surface {
             }
         }
         grid.dispose();
+        for (int hr=0;hr<24;hr++) {
+            java.time.LocalDateTime now=java.time.LocalDateTime.of(2026,12,29,hr,5);
+            java.util.List<FocusDay.Log> marks=new java.util.ArrayList<>();
+            for(int slot=hr;slot>=Math.min(hr,6);slot--) {
+                FocusDay day=new FocusDay(now,"My extremely long interview preparation goal",marks);
+                for(int width:new int[]{495,600,1140})
+                    paintWidget(atlas,WidgetState.focus(day,true,WidgetStyle.DOOM),width);
+                if(slot>=7) marks.add(new FocusDay.Log(day.date,slot,0,day.goal,""));
+            }
+        }
         ImageIO.write(matrix,"png",new File(out,"GoalPulse-styles.png"));
         System.out.println("PASS  4 widget styles, 16 states, 7 widths, hidden and long goal names");
     }

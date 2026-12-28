@@ -32,7 +32,67 @@ public class Checks {
         }
         return delivered;
     }
+    static FocusDay.Log entry(int hour,int activity) {
+        return new FocusDay.Log(MON,hour,activity,"Job switch","practice");
+    }
+    static void checkFocus() {
+        eq(FocusDay.time(17),"5 PM");
+        eq(FocusDay.range(12),"11 AM – 12 PM");
+        eq(FocusDay.range(17),"4 PM – 5 PM");
+        eq(FocusDay.available(MON,17,at(20,0)),true);
+        eq(FocusDay.available(MON,21,at(20,0)),false);
+        eq(FocusDay.available(MON,17,at(0,0).plusDays(1)),false);
+        eq(FocusDay.available(MON,23,at(23,59)),true);
+        eq(FocusDay.available(MON,6,at(11,40)),false);
+        eq(FocusDay.next(at(6,59)),at(7,0));
+        eq(FocusDay.next(at(7,0)),at(8,0));
+        eq(FocusDay.next(at(22,15)),at(23,0));
+        eq(FocusDay.next(at(23,0)),at(0,0).plusDays(1));
+        List<FocusDay.Log> saved=new ArrayList<>();
+        FocusDay now=new FocusDay(at(20,2),"Job switch",saved);
+        eq(now.due,14); eq(now.missed,13); eq(now.open,14);
+        saved.add(entry(17,0));
+        now=new FocusDay(at(20,3),"Job switch",saved);
+        eq(now.missed,12); eq(now.pending,true); eq(now.entries[20],null);
+        eq(now.productive,1); eq(now.latestOpen(),20);
+        saved.add(entry(20,5)); saved.add(entry(18,6));
+        now=new FocusDay(at(20,7),"Job switch",saved);
+        eq(now.personal,1); eq(now.wasted,1); eq(now.missed,11);
+        eq(now.latestOpen(),19); eq(now.logged,3); eq(now.pending,false);
+        FocusDay nextDay=new FocusDay(at(0,0).plusDays(1),"Other",saved);
+        eq(nextDay.due,0); eq(nextDay.open,0); eq(nextDay.logged,0);
+        boolean invalid=false;
+        try { entry(17,-1); } catch(IllegalArgumentException ex) { invalid=true; }
+        eq(invalid,true);
+        java.util.Set<Integer> moods=new java.util.HashSet<>();
+        for(int h=0;h<24;h++) {
+            LocalDateTime t=at(h,13);
+            for(int kind=-1;kind<7;kind++) {
+                saved.clear();
+                if (kind>=0) for(int j=7;j<=h;j++) saved.add(entry(j,kind));
+                FocusDay d=new FocusDay(t,"Secret goal",saved);
+                eq(d.logged+d.open,d.due);
+                eq(d.missed+(d.pending?1:0),d.open);
+                eq(d.productive+d.personal+d.wasted,d.logged);
+                eq(d.due,Math.max(0,h-6));
+                eq(d.mood>=0 && d.mood<12,true);
+                if (d.pending) eq(Doom.progressMood(d)!=d.mood,true);
+                else eq(Doom.progressMood(d),d.mood);
+                moods.add(d.mood);
+                WidgetState widget=WidgetState.focus(d,false,WidgetStyle.DOOM);
+                eq(widget.description().contains("Secret goal"),false);
+                eq(widget.nextVisualUpdate(t),FocusDay.next(t));
+                eq(widget.remaining,d.open);
+                if(h>=7) eq(Doom.prompt(d).contains(FocusDay.range(h)),true);
+            }
+        }
+        moods.add(new FocusDay(at(8,10),"Job",Arrays.asList(entry(7,6))).mood);
+        eq(moods.size(),12);
+        eq(new FocusDay(at(23,10),"Job",Arrays.asList(entry(7,0),entry(8,0),entry(15,1))).top,"DSA");
+    }
+
     public static void main(String[] args) {
+        checkFocus();
         Goal daily = Goal.sample(false), journal = Goal.sample(true);
         eq(daily.next(at(6,59), false), at(7,0));
         eq(daily.next(at(7,0), false), at(8,0));

@@ -25,6 +25,7 @@ public final class GoalWidget extends AppWidgetProvider {
     private static final String ROTATE = "dev.goalpulse.WIDGET_REFRESH";
 
     static WidgetState snapshot(Store db, List<Goal> goals, LocalDateTime now) {
+        if (db.started() && db.focus()) return WidgetState.focus(db.focusDay(now),db.prefs.getBoolean(SHOW_NAME,true),style(db));
         return WidgetState.read(goals, now, goal -> {
             Store.Entry entry = db.entry(goal.id, goal.key(now));
             return entry == null ? -1L : entry.when;
@@ -70,7 +71,7 @@ public final class GoalWidget extends AppWidgetProvider {
         WidgetState state = snapshot(db, goals, now);
         // Cosmetic refreshes never wake the phone or require precise-alarm permission.
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
-        boolean hasSchedule = false;
+        boolean hasSchedule = db.focus() && db.started();
         for (Goal g : goals) if (g.enabled) { hasSchedule = true; break; }
         if (hasSchedule) {
             long time = state.nextVisualUpdate(now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();

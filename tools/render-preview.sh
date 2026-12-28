@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 out=app/build/checks
 mkdir -p "$out"
 src=app/src/main/java/dev/goalpulse
-javac --release 8 -encoding UTF-8 -d "$out" "$src"/{Goal,WidgetState,WidgetArt,WidgetStyle,Mask}.java tests/WidgetPreview.java
+javac --release 8 -encoding UTF-8 -d "$out" "$src"/{FocusDay,Doom,Goal,WidgetState,WidgetArt,WidgetStyle,Mask}.java tests/WidgetPreview.java
 image_tool=magick
 if ! command -v magick >/dev/null; then image_tool=convert; fi
 "$image_tool" app/src/main/res/drawable-nodpi/portraits.webp "$out/portraits.png"

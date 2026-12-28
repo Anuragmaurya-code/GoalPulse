@@ -25,20 +25,23 @@ final class WidgetArt {
         if (urgent) accent = state.style == WidgetStyle.DOOM ? 0xffff945e : 0xffffbc70;
         int shade = state.style == WidgetStyle.KOHLI ? 0xff09182b :
                 state.style == WidgetStyle.KANYE ? 0xff1d1710 : 0xff071e14;
-        s.background(done ? 0xff0b2518 : shade, 0xff000000, 46);
+        boolean doom=state.style==WidgetStyle.DOOM;
+        if (doom) accent=Doom.COLORS[state.mood];
+        s.background(doom?Doom.SHADOWS[state.mood]:done ? 0xff0b2518 : shade, 0xff000000, 46);
         float side = Math.min(289, w * .47f);
         boolean terminal = state.style == WidgetStyle.TERMINAL;
         if (terminal) {
             side = Math.min(190, w * .32f);
             grid(s,w,side,accent,state);
         } else if (state.style == WidgetStyle.DOOM) {
-            Mask.draw(s,w,side,face,accent);
+            Mask.draw(s,w,side,state.mood);
         } else {
             int column = done && state.total != 0 ? 2 : urgent || (face < 10 && face % 2 == 1) ? 1 : 0;
             s.portrait(column + (state.style == WidgetStyle.KANYE ? 3 : 0), w - side, side);
         }
 
         float left = 37, max = w - side - left + (terminal ? -6 : 15);
+        if (doom) max-=22;
         boolean hasTitle = !state.detail.isEmpty();
         if (!done) {
             String n = String.valueOf(state.remaining);
@@ -46,12 +49,17 @@ final class WidgetArt {
             s.text(n,left-2,97,numeric,true,accent);
             float x = left + s.measure(n,numeric,true) + 12;
             float label = fit(s,"LEFT",max+left-x,39,true);
-            s.text("LEFT",x,95,label,true,WHITE);
+            String units=doom && state.day!=null?"OPEN":"LEFT";
+            s.text(units,x,95,fit(s,units,max+left-x,label,true),true,WHITE);
             if (hasTitle) {
                 String name = shorten(s,state.detail,max,39,true);
                 s.text(name,left,151,39,true,WHITE);
             }
             wrapped(s,state.message,left,hasTitle ? 196 : 167,max,hasTitle ? 34 : 42,hasTitle ? 2 : 3);
+        } else if (doom && state.day!=null) {
+            s.text(state.headline,left,95,fit(s,state.headline,max,68,true),true,accent);
+            s.text(shorten(s,state.detail,max,35,true),left,149,35,true,WHITE);
+            wrapped(s,state.message,left,196,max,34,2);
         } else {
             float font = fit(s,state.headline,max,70,true);
             s.text(state.headline,left,126,font,true,accent);

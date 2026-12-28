@@ -42,6 +42,15 @@ final class WidgetCanvas implements WidgetArt.Surface {
         return bmp;
     }
 
+    static Bitmap portrait(Context context,int mood) {
+        Bitmap b=Bitmap.createBitmap(240,240,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(b);
+        c.drawColor(Doom.SHADOWS[mood]);
+        c.translate(0,-60);
+        Mask.draw(new WidgetCanvas(context,c,240),240,240,mood);
+        return b;
+    }
+
     public void background(int a,int b,float r) {
         Path path = new Path();
         path.addRoundRect(0,0,width,300,r,r,Path.Direction.CW);

@@ -17,6 +17,8 @@ final class WidgetState {
     final int remaining, total, face, featured;
     final String headline, detail, message;
     final WidgetStyle style;
+    final int mood;
+    final FocusDay day;
 
     WidgetState(int remaining, int total, int face, int featured, String headline, String detail) {
         this(remaining, total, face, featured, headline, detail, WidgetStyle.DOOM);
@@ -24,8 +26,14 @@ final class WidgetState {
 
     private WidgetState(int remaining, int total, int face, int featured, String headline,
                         String detail, WidgetStyle style) {
+        this(remaining,total,face,featured,headline,detail,style,null);
+    }
+    private WidgetState(int remaining, int total, int face, int featured, String headline,
+                        String detail, WidgetStyle style, FocusDay day) {
+        this.day=day;
         this.style = style;
-        this.message = style.message(face);
+        this.mood=day!=null?day.mood:face==VICTORY?10:face==CALM?11:face%12;
+        this.message = style==WidgetStyle.DOOM && day!=null ? Doom.cue(day) : style.message(face);
         this.remaining = remaining;
         this.total = total;
         this.face = face;
@@ -35,7 +43,14 @@ final class WidgetState {
     }
 
     WidgetState styled(WidgetStyle style) {
-        return new WidgetState(remaining, total, face, featured, headline, detail, style);
+        return new WidgetState(remaining, total, face, featured, headline, detail, style,day);
+    }
+    static WidgetState focus(FocusDay day,boolean showName,WidgetStyle style) {
+        String title=day.due==0?"At 7 AM":day.open==0?(day.hour==23?"All done":"Logged"):day.open+" left";
+        String sub=day.due==0?(showName?day.goal:"First check-in"):day.open==0?
+                day.logged+" of "+day.due+" logged":showName?day.goal:"";
+        int index=day.open==0?(day.due==0?CALM:VICTORY):Math.floorMod(day.date.getDayOfYear()+day.hour,14);
+        return new WidgetState(day.open,day.due,index,0,title,sub,style,day);
     }
 
     static WidgetState read(List<Goal> goals, LocalDateTime now, ToLongFunction<Goal> recorded,
@@ -85,11 +100,14 @@ final class WidgetState {
     }
 
     String description() {
+        if(day!=null) return (remaining==0?headline:remaining+(remaining==1?" check-in left":" check-ins left"))
+                +". "+detail+". "+message+" Open Today.";
         if (remaining == 0) return headline + ". " + detail + ". Open GoalPulse.";
         return remaining + (remaining == 1 ? " goal left. " : " goals left. ") + (detail.isEmpty() ? "" : detail + ". ") + message + " Open Today.";
     }
 
     LocalDateTime nextVisualUpdate(LocalDateTime now) {
+        if (day!=null) return FocusDay.next(now);
         if (remaining > 0 || face == VICTORY)
             return now.withMinute(0).withSecond(0).withNano(0).plusHours(1);
         return now.toLocalDate().plusDays(1).atStartOfDay();

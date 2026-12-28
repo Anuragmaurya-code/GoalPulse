@@ -3,9 +3,9 @@ package dev.goalpulse;
 /** Each mode has one local message per rotation slot. See README for the archived post sources. */
 enum WidgetStyle {
     DOOM("Doctor Doom", "Doomsday", new String[]{
-            "Set the plan.", "Take control.", "Begin the work.", "One move now.", "The clock runs.",
-            "No more delays.", "Keep your word.", "Silence the noise.", "Time to act.", "Make your move.",
-            "No loose ends.", "See it through.", "The hour is here.", "Finish the job."
+            "Own this day.","I’m watching.","Lost an hour?","Clock’s ticking.","Seriously?",
+            "Enough excuses.","Time to reset.","Make a plan.","Keep going.","Keep your crown.",
+            "Win the hour.","Take a breath.","One more move.","Finish strong."
     }),
     KOHLI("Virat Kohli", "Chase", new String[]{
             "First ball. Focus.", "Find your rhythm.", "Trust the practice.", "Play it straight.", "Stay at the crease.",
