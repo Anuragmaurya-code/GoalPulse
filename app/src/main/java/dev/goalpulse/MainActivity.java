@@ -535,7 +535,7 @@ public final class MainActivity extends Ui {
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
-                db.focus()?"For pop-up reminders, allow floating notifications for Goal reminders in Android settings.":"Write a note or check off a goal from its notification.",
+                db.focus()?"Allow floating notifications for Goal reminders. Banners appear briefly while your phone is unlocked. Battery saving can delay repeats.":"Write a note or check off a goal from its notification.",
                 allowed ? "Notification settings" : "Enable notifications", this::notificationSettings, allowed);
         if (allowed) {
             LinearLayout tests = row();
@@ -560,7 +560,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.0.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.1.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

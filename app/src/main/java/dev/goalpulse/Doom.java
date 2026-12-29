@@ -17,6 +17,28 @@ final class Doom {
         "What did you build?", "Keep the momentum", "A streak worthy of Doom",
         "A victory worth recording", "Coffee and a check-in"
     };
+    // Eleven follow-ups as the hour slips by.
+    // Each row has two lines so consecutive hours have different voices.
+    private static final int[] RETRY_FACES={8,1,2,7,3,11,0,4,5,6,3};
+    private static final String[][] RETRIES={
+        {"One tap to get started", "Ready to log that hour?"},
+        {"Doom awaits your report", "I saved your place"},
+        {"Has anyone seen this hour?", "Did the clock eat your log?"},
+        {"Just pick an activity", "Your notes can wait"},
+        {"My watch keeps blinking", "The clock filed a complaint"},
+        {"My coffee went cold", "Even my coffee checked in"},
+        {"The throne can wait. Can you?", "The council has one question"},
+        {"A riveting blank entry", "That’s quite a long pause"},
+        {"Even Doom does paperwork", "I’ve conquered smaller delays"},
+        {"No time for a monologue", "The clock is winning"},
+        {"Five minutes. Plot twist?", "Last call before the bell"}
+    };
+
+    static int retryFace(int attempt) { return RETRY_FACES[attempt-1]; }
+    static String retryTitle(FocusDay day,int attempt) {
+        String[] lines=RETRIES[attempt-1];
+        return lines[(day.date.getDayOfYear()+day.hour)%lines.length];
+    }
     private static final String[] PROMPTS={
         "What moved you closer?", "What took most of your hour?", "One hour, one honest answer.",
         "Your future self wants an update.", "What did you get done?", "Where did that hour go?",

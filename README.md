@@ -21,7 +21,16 @@ There are 17 check-ins every day, on the hour from 7 AM through 11 PM in the pho
 - Open counts include this hour when it is due. A blank hour becomes missed when the next hour begins. A missed check-in never counts as a wasted hour.
 - Edit or remove today’s entries until midnight. After that the day starts fresh and saved hours stay in **Journal → Hourly log**. Future hours and past days are closed for entry.
 
-The hourly alert has changing portraits and prompts. Tap it to log the indicated hour. A quiet ongoing card shows progress and a shortcut to check in. Turn it off in **Settings → Ongoing progress notification**. Android controls whether these cards float or can be dismissed. At 11 PM the last reminder includes a daily report. Expand it to see the breakdown and most common activity. The report updates when you save an hour before midnight.
+### Five-minute reminders
+
+**Settings → Repeat every 5 minutes** is on by default in hourly focus. Tap a reminder to open its check-in. Saving that hour stops its reminders. Just opening the editor, cancelling, or logging a different hour leaves it pending.
+
+- At 5 PM the app asks about 4–5 PM. While that entry is open, Doom follows up at 5:05, 5:10 and every five minutes through 5:55. His portrait and message change on the same notification. Saving at 5:08 cancels the follow-ups from 5:10 onward.
+- At 6 PM the new check-in takes over. The old one stays in **Today → Missed** until midnight. A delayed wake sends at most one current alert. Turn off repeats to receive just the hourly prompts.
+- **Settings → Ongoing progress notification** controls a separate quiet summary. Expand it to see the next scheduled reminder. The summary can stay visible after you log an hour.
+- At 11 PM the last reminder includes your daily report. Saving 11 PM stops retries and leaves the updated report available. Midnight clears the notification and starts a new day.
+
+Android controls floating banners. They appear briefly on unlocked phones. GoalPulse requests an ongoing notification in the notification panel while an hour is open. Android 14 and later can let you swipe it away. A swipe does not log time or stop the next reminder. Power saving and deep sleep can delay or skip five-minute alerts, even with precise alarm access. See [Android notification behaviour](https://developer.android.com/develop/ui/compose/notifications) and [Doze limits](https://developer.android.com/training/monitoring-device-state/doze-standby).
 
 ## Widget
 
@@ -73,6 +82,8 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
+- Update from 2.0.0. Open the reminder, cancel the editor, and check that the reminder stays active. At the next five-minute boundary the same card should show a new message. Save the current entry and verify there is no further alert until the next hour.
+- Turn off repeats and leave the progress card on. Check that the next alert is on the hour. Turn repeats back on with the progress card off and check that follow-ups work independently.
 - Upgrade over 1.2.0 with a saved check-in. Confirm that it remains in the separate journal.
 - At 8 PM fill in 5 PM. Check the current slot is still open and both times can be logged independently. Try editing and removing a check-in.
 - Confirm the 11 PM report and fresh timeline after midnight. Leave an editor open across midnight and verify it cannot backdate an entry.

@@ -91,8 +91,82 @@ public class Checks {
         eq(new FocusDay(at(23,10),"Job",Arrays.asList(entry(7,0),entry(8,0),entry(15,1))).top,"DSA");
     }
 
+    static FocusReminder reminder(LocalDateTime now,List<FocusDay.Log> saved,boolean repeat,FocusReminder last) {
+        FocusDay day=new FocusDay(now,"Job switch",saved);
+        return new FocusReminder(now,day,repeat,last==null?"":last.day.stamp(),
+                last==null?0:last.slot,last==null?0:last.firstSlot);
+    }
+
+    static void checkRetries() {
+        List<FocusDay.Log> saved=new ArrayList<>();
+        for (boolean repeat:new boolean[]{false,true}) {
+            int fired=0;
+            FocusReminder last=null;
+            for(int h=0;h<24;h++) {
+                java.util.Set<String> lines=new java.util.HashSet<>();
+                for(int m=0;m<60;m++) {
+                    LocalDateTime time=at(h,m).plusSeconds(2);
+                    FocusReminder r=reminder(time,saved,repeat,last);
+                    eq(r.ongoing,h>=7 && repeat);
+                    eq(r.alert,h>=7 && (repeat ? m%5==0 : m==0));
+                    eq(r.report,h==23);
+                    eq(r.next.isAfter(time),true);
+                    eq(r.next,h<7?at(7,0):repeat?at(h,0).plusMinutes((m/5+1)*5):FocusDay.next(time));
+                    if(r.alert) {
+                        fired++;
+                        eq(lines.add(r.title()),true);
+                        eq(r.face()>=0 && r.face()<Doom.NAMES.length,true);
+                        eq(r.body().contains("Job switch"),true);
+                        if (r.attempt>0) eq(r.body().startsWith("Log "+FocusDay.time(h)),true);
+                        if (h==23) eq(r.expanded().contains("productive"),true);
+                    }
+                    // Foreground resume, backup alarm or duplicate broadcast.
+                    eq(reminder(time.plusSeconds(1),saved,repeat,r).alert,false);
+                    last=r;
+                }
+            }
+            eq(fired,repeat?204:17);
+        }
+        FocusReminder first=reminder(at(17,0),saved,true,null);
+        eq(first.nextLabel(),"Next reminder at 5:05 PM");
+        FocusReminder retry=reminder(at(17,5),saved,true,first);
+        eq(retry.alert,true); eq(retry.attempt,1);
+        eq(retry.expanded().contains("4 PM – 5 PM"),true);
+        saved.add(entry(15,1));
+        FocusReminder edited=reminder(at(17,7),saved,true,retry);
+        eq(edited.alert,false); eq(edited.ongoing,true); eq(edited.next,at(17,10));
+        eq(reminder(at(17,7),saved,false,edited).next,at(18,0));
+        FocusReminder late=reminder(at(17,28),saved,true,edited);
+        eq(late.alert,true); eq(late.next,at(17,30));
+        eq(reminder(at(17,29),saved,true,late).alert,false);
+        FocusReminder rollover=reminder(at(18,0),saved,true,late);
+        eq(rollover.alert,true); eq(rollover.attempt,0);
+        eq(rollover.day.missed,late.day.missed+1);
+        eq(rollover.next,at(18,5));
+        saved.add(entry(17,5));
+        FocusReminder logged=reminder(at(17,8),saved,true,edited);
+        eq(logged.next,at(18,0)); eq(logged.ongoing,false);
+        eq(logged.nextLabel(),"Next check-in at 6 PM");
+        eq(reminder(at(17,10),saved,true,logged).alert,false);
+        eq(reminder(at(17,20),saved,true,null).alert,false);
+        eq(reminder(at(18,5),saved,true,rollover).alert,true);
+        FocusReminder evening=reminder(at(23,35),saved,true,rollover);
+        eq(evening.attempt,0); eq(evening.title(),"11 PM · Your day in review");
+        FocusReminder last=reminder(at(23,55),saved,true,evening);
+        eq(last.alert,true); eq(last.ongoing,true); eq(last.next,at(0,0).plusDays(1));
+        saved.add(entry(23,2));
+        FocusReminder report=reminder(at(23,56),saved,true,last);
+        eq(report.ongoing,false); eq(report.alert,false);
+        eq(report.title(),"11 PM · Your day in review");
+        eq(report.next,at(0,0).plusDays(1));
+        FocusReminder midnight=reminder(report.next,saved,true,last);
+        eq(midnight.alert,false); eq(midnight.ongoing,false);
+        eq(midnight.next,at(7,0).plusDays(1));
+    }
+
     public static void main(String[] args) {
         checkFocus();
+        checkRetries();
         Goal daily = Goal.sample(false), journal = Goal.sample(true);
         eq(daily.next(at(6,59), false), at(7,0));
         eq(daily.next(at(7,0), false), at(8,0));

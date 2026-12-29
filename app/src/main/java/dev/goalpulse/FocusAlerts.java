@@ -14,7 +14,9 @@ import java.time.ZoneId;
 /** Exactly one attention-grabbing card, one optional quiet card. Never post one per missed hour. */
 final class FocusAlerts {
     static final String OPEN="dev.goalpulse.OPEN_HOUR";
+    static final String REPEAT="repeatFocus";
     private static final String BOARD="focus_board", SENT="focusSent";
+    private static final String SLOT="focusSlot", START="focusFirstSlot";
     private static final int ALERT_ID=-21, BOARD_ID=-22;
 
     static void clear(Context c) {
@@ -51,15 +53,15 @@ final class FocusAlerts {
         return false;
     }
 
-    static void sync(Context c,Store db,LocalDateTime now) {
+    static FocusReminder plan(Store db,LocalDateTime now,FocusDay day) {
+        return new FocusReminder(now,day,db.prefs.getBoolean(REPEAT,true),
+                db.prefs.getString(SENT,""),db.prefs.getInt(SLOT,0),db.prefs.getInt(START,0));
+    }
+
+    static void sync(Context c,Store db,LocalDateTime now,FocusReminder plan) {
         NotificationManager manager=c.getSystemService(NotificationManager.class);
-        if (!db.started() || now.getHour()<FocusDay.FIRST || !Reminders.allowed(c)) {
-            clear(c);
-            return;
-        }
-        FocusDay d=db.focusDay(now);
-        boolean report=d.hour==FocusDay.LAST;
-        boolean first=!d.stamp().equals(db.prefs.getString(SENT,""));
+        FocusDay d=plan.day;
+        boolean report=plan.report;
         int current=d.pending?d.hour:-1;
         PendingIntent latest=open(c,d,current,false);
         PendingIntent earlier=open(c,d,-1,true);
@@ -67,26 +69,26 @@ final class FocusAlerts {
         long midnight=Math.max(1000L,Duration.between(now.atZone(zone),
                 d.date.plusDays(1).atStartOfDay(zone)).toMillis());
         if (report || d.pending) {
-            // A late edit can change the missed count on the current alert. Never re-alert
-            // for that edit or bring back an hourly reminder the user dismissed.
-            String signature=d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood;
-            if(first || (!signature.equals(db.prefs.getString("lastAlert","")) && showing(manager))) {
-                String title=report?"11 PM · Your day in review":Doom.ALERTS[d.mood];
-                String body=report?d.goal+" · "+d.productive+" productive · "+d.missed+" missed":
-                        d.goal+" · "+FocusDay.range(d.hour);
-                String expanded=report?d.goal+"\n"+d.report():Doom.prompt(d);
-                Notification.Builder b=card(c,Reminders.CHANNEL,latest,midnight,d.mood)
+            // Retrying updates the same notification ID. A catch-up edit or settings
+            // change can refresh the content but must not sound a second time.
+            String signature=d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt;
+            if(plan.alert || (!signature.equals(db.prefs.getString("lastAlert","")) && showing(manager))) {
+                long untilNextHour=Duration.between(now,FocusDay.next(now)).toMillis();
+                Notification.Builder b=card(c,Reminders.CHANNEL,latest,
+                        report?midnight:Math.max(1000L,untilNextHour),plan.face())
                         .setCategory(Notification.CATEGORY_REMINDER)
-                        .setContentTitle(title).setContentText(body)
-                        .setStyle(new Notification.BigTextStyle().bigText(expanded))
-                        .setAutoCancel(!report).setOnlyAlertOnce(!first);
+                        .setContentTitle(plan.title()).setContentText(plan.body())
+                        .setStyle(new Notification.BigTextStyle().bigText(plan.expanded()))
+                        .setOngoing(plan.ongoing).setAutoCancel(!report && !plan.ongoing)
+                        .setOnlyAlertOnce(!plan.alert);
                 if (d.pending) b.addAction(action("Log "+FocusDay.time(d.hour),latest));
                 if (d.missed>0) b.addAction(action("Missed ("+d.missed+")",earlier));
                 send(manager,ALERT_ID,b);
                 db.prefs.edit().putString("lastAlert",signature).apply();
             }
         } else manager.cancel(ALERT_ID);
-        if (first) db.prefs.edit().putString(SENT,d.stamp()).apply();
+        db.prefs.edit().putString(SENT,d.stamp()).putInt(SLOT,plan.slot)
+                .putInt(START,plan.firstSlot).apply();
         if (report || !db.prefs.getBoolean("board",true)) {
             manager.cancel(BOARD_ID);
             return;
@@ -106,7 +108,7 @@ final class FocusAlerts {
                 .setContentText(d.stats()).setProgress(d.due,d.logged,false)
                 .setStyle(new Notification.BigTextStyle().bigText(d.goal+" · "+Doom.LINES[badge]+"\n"
                         +d.productive+" productive · "+d.personal+" personal · "+d.wasted+" wasted"
-                        +"\nNext check-in at "+FocusDay.time(d.hour+1)));
+                        +"\n"+plan.nextLabel()));
         if (target>=0) progress.addAction(action("Log "+FocusDay.time(target),next));
         progress.addAction(action("Timeline",open(c,d,-1,false)));
         send(manager,BOARD_ID,progress);

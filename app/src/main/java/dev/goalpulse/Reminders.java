@@ -82,12 +82,16 @@ final class Reminders {
         boolean notify = allowed(c);
         LocalDateTime now = LocalDateTime.now();
         if (db.focus()) {
-            schedule(c, db.started() ? FocusDay.next(now) : null);
+            boolean active=db.started() && notify && now.getHour()>=FocusDay.FIRST;
+            FocusReminder plan=active?FocusAlerts.plan(db,now,db.focusDay(now)):null;
+            LocalDateTime next=active?plan.next:FocusDay.next(now);
+            schedule(c,db.started()?next:null);
             if (!db.prefs.getBoolean("runningFocus",false) && db.started()) {
                 for (Goal g:db.goals()) cancel(c,g.id);
                 db.prefs.edit().putBoolean("runningFocus",true).apply();
             }
-            FocusAlerts.sync(c,db,now);
+            if (active) FocusAlerts.sync(c,db,now,plan);
+            else FocusAlerts.clear(c);
             GoalWidget.refresh(c);
             return;
         }

@@ -44,6 +44,7 @@ final class FocusUi {
         EditText title=a.field("Job switch","One goal",60,1);
         a.add(hero,title,10);
         a.add(hero,a.text("Check in every hour from 7 AM to 11 PM. Pick an activity and add a note if you want.",16,TEXT,false),16);
+        a.add(hero,a.text("Doom reminds you every 5 minutes until you save or the hour changes. You can turn off repeats in Settings.",15,SUB,false),12);
         a.add(hero,a.text("Busy at 5 PM? Fill in that hour later today. The timeline resets at midnight.",15,SUB,false),12);
         a.add(a.body,a.primary("Start hourly check-ins",()->{
             String value=title.getText().toString().trim();
@@ -296,12 +297,19 @@ final class FocusUi {
         if (focus) {
             a.add(card,a.text(db.primary(),21,TEXT,true),9);
             a.add(card,a.link("Change main goal",this::rename),3);
+            CheckBox repeat=a.check("Repeat every 5 minutes",db.prefs.getBoolean(FocusAlerts.REPEAT,true));
+            repeat.setOnCheckedChangeListener((v,state)->{
+                db.prefs.edit().putBoolean(FocusAlerts.REPEAT,state).apply();
+                Reminders.sync(a);
+            });
+            a.add(card,repeat,6);
+            a.add(card,a.text("The current reminder stays in your notification panel. Save the hour to stop repeats. They end when the next hour begins.",14,SUB,false),4);
             CheckBox progress=a.check("Ongoing progress notification",db.prefs.getBoolean("board",true));
             progress.setOnCheckedChangeListener((v,state)->{
                 db.prefs.edit().putBoolean("board",state).apply(); Reminders.sync(a);
             });
             a.add(card,progress,2);
-            a.add(card,a.text("A quiet progress card stays in your notification shade during check-in hours. The 11 PM alert includes your daily report.",14,SUB,false),4);
+            a.add(card,a.text("Show a separate, quiet summary until your 11 PM report.",14,SUB,false),4);
         }
         a.add(card,a.text(focus?"Your separate goals are saved with their alerts paused.":"Your hourly timeline is paused. All saved entries stay in Journal.",14,SUB,false),10);
         a.add(card,a.secondary(focus?"Use separate goals":"Use hourly focus",()->{
