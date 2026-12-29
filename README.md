@@ -26,7 +26,7 @@ There are 17 check-ins every day, on the hour from 7 AM through 11 PM in the pho
 
 **Settings → Repeat every 5 minutes** is on by default in hourly focus. Tap a reminder to open its check-in. Saving that hour stops its reminders. Just opening the editor, cancelling, or logging a different hour leaves it pending.
 
-- At 5 PM the app asks about 4–5 PM. While that entry is open, Doom follows up at 5:05, 5:10 and every five minutes through 5:55. His portrait and message change on the same notification. Saving at 5:08 cancels the follow-ups from 5:10 onward.
+- At 5 PM the app asks about 4–5 PM. While that entry is open, your companion follows up at 5:05, 5:10 and every five minutes through 5:55. His portrait and message change on the same notification. Saving at 5:08 cancels the follow-ups from 5:10 onward.
 - At 6 PM the new check-in takes over. The old one stays in **Today → Missed** until midnight. A delayed wake sends at most one current alert. Turn off repeats to receive just the hourly prompts.
 - **Settings → Ongoing progress notification** controls a separate quiet summary. Expand it to see the next scheduled reminder. The summary can stay visible after you log an hour.
 - At 11 PM the last reminder includes your daily report. Saving 11 PM stops retries and leaves the updated report available. Midnight clears the notification and starts a new day.
@@ -48,11 +48,18 @@ There is one 2 × 1 widget. The artwork fills its slot, including older square p
 | Style | What appears |
 | --- | --- |
 | Doctor Doom | Twelve illustrated scenes, from a ticking watch to a facepalm, trophy or coffee break. Open **Explore 12 moods** to see them. |
+| Lord Voldemort | Twelve facial expressions, including a suspicious glance, an hourglass, a facepalm, a disintegrating scream, a crown and a tea break. |
 | Virat Kohli | Monochrome cricket portraits with original prompts. |
 | Kanye West | Monochrome portraits with short excerpts from his 2018 posts. |
 | Terminal | A grid that fills with progress. |
 
-In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom reacts to unlogged hours, productive streaks and the activity you select. The other three visual styles retain their original artwork and copy. The launcher chooses exact sizing. Long names may be shortened.
+In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
+
+### Choosing a companion
+
+Choose **Widget → Lord Voldemort** to change the widget, Today, the hourly notifications, five-minute follow-ups and quiet progress card. You can do this without placing a widget. **Explore 12 moods** previews each illustration and a sample line. **Settings → Test now** cycles through notification examples without changing your log. Select Doctor Doom to switch back. The three other widget styles keep Doom for hourly reminders.
+
+Voldemort’s reminders pair a changing quip with a practical next step. Expand the notification to see it. For **Job switch** the suggestions include DSA practice, interview answers and applications. Renaming the goal switches to general prompts. In separate goals mode, Voldemort adds a portrait and a short line to the expanded reminder while keeping your custom question and actions.
 
 The portraits are generated illustrations. This is an independent fan project. The cricket prompts are original app copy. Sources for the short Kanye West post excerpts include [Hot 97](https://www.hot97.com/news/kanye-west-is-back-on-twitter-speaking-facts-photos/), [GOOD](https://www.good.is/kanye-returns-to-twitter-with-advice/) and the [2018 post archive](https://yecombinator.com/years/2018). The posts are bundled with the app for offline use.
 
@@ -87,7 +94,7 @@ The debug package can coexist with the release. For a standalone build without G
 
 The checks exercise daily and interval resets, timing boundaries, late wake-ups, weekdays, full-day reminders, counts, privacy and style selection. The offline build creates `app/build/standalone/GoalPulse-unsigned.apk`. Sign it with Android Studio or apksigner before installing. Keep the signing key private and reuse it for updates.
 
-For layout regression checks, run `./tools/render-preview.sh` with ImageMagick installed. It checks all four styles at thirteen widths, including hidden titles, long names and three-digit counts. The desktop renders are written to `app/build/checks`. Android fonts and launcher spacing can differ.
+For layout regression checks, run `./tools/render-preview.sh` with ImageMagick installed. It checks all five styles at thirteen widths, including hidden titles, long names and three-digit counts. The desktop renders are written to `app/build/checks`. Android fonts and launcher spacing can differ.
 
 ### Device checks
 

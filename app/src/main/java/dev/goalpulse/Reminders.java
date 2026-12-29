@@ -138,6 +138,14 @@ final class Reminders {
                 intent(c, MainActivity.class, OPEN, g, key)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), IMMUTABLE);
         Notification.Builder b = base(c, g.title, g.prompt, open);
+        // Keep each custom goal's exact title, question and inline actions.
+        if (GoalWidget.style(Store.get(c))==WidgetStyle.VOLDEMORT) {
+            int slot=Math.floorMod((g.slot(now)-g.first)/g.every+now.getDayOfYear(),WidgetState.CALM);
+            int face=Voldemort.goalFace(slot);
+            b.setLargeIcon(WidgetCanvas.portrait(c,Companion.VOLDEMORT,face))
+                    .setColor(Voldemort.COLORS[face])
+                    .setStyle(new Notification.BigTextStyle().bigText(g.prompt+"\n"+Voldemort.GOAL_LINES[slot]));
+        }
         int mutable = PendingIntent.FLAG_UPDATE_CURRENT |
                 (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
         PendingIntent write = PendingIntent.getBroadcast(c, g.id,
@@ -206,7 +214,11 @@ final class Reminders {
 
     static void test(Context c) {
         if (!allowed(c)) return;
-        if (Store.get(c).focus()) { FocusAlerts.test(c,Store.get(c)); return; }
+        Store db=Store.get(c);
+        if (db.focus() || GoalWidget.style(db)==WidgetStyle.VOLDEMORT) {
+            FocusAlerts.test(c,db);
+            return;
+        }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), IMMUTABLE);
         try {
             c.getSystemService(NotificationManager.class).notify(-1, base(c, "GoalPulse",

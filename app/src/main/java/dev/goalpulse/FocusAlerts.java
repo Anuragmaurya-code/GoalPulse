@@ -36,11 +36,11 @@ final class FocusAlerts {
         return new Notification.Action.Builder(null,title,intent).build();
     }
     private static Notification.Builder card(Context c,String channel,PendingIntent tap,
-                                              long timeout,int mood) {
+                                              long timeout,Companion companion,int mood) {
         return new Notification.Builder(c,channel).setSmallIcon(R.drawable.ic_check)
-                .setLargeIcon(WidgetCanvas.portrait(c,mood))
+                .setLargeIcon(WidgetCanvas.portrait(c,companion,mood))
                 .setContentIntent(tap).setVisibility(Notification.VISIBILITY_PRIVATE)
-                .setTimeoutAfter(timeout).setColor(Doom.COLORS[mood]).setShowWhen(false);
+                .setTimeoutAfter(timeout).setColor(companion.colors[mood]).setShowWhen(false);
     }
     private static void send(NotificationManager m,int id,Notification.Builder builder) {
         try { m.notify(id,builder.build()); }
@@ -55,7 +55,8 @@ final class FocusAlerts {
 
     static FocusReminder plan(Store db,LocalDateTime now,FocusDay day) {
         return new FocusReminder(now,day,db.prefs.getBoolean(REPEAT,true),
-                db.prefs.getString(SENT,""),db.prefs.getInt(SLOT,0),db.prefs.getInt(START,0));
+                db.prefs.getString(SENT,""),db.prefs.getInt(SLOT,0),db.prefs.getInt(START,0),
+                GoalWidget.style(db).companion());
     }
 
     static void sync(Context c,Store db,LocalDateTime now,FocusReminder plan) {
@@ -71,11 +72,11 @@ final class FocusAlerts {
         if (report || d.pending) {
             // Retrying updates the same notification ID. A catch-up edit or settings
             // change can refresh the content but must not sound a second time.
-            String signature=d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt;
+            String signature=plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt;
             if(plan.alert || (!signature.equals(db.prefs.getString("lastAlert","")) && showing(manager))) {
                 long untilNextHour=Duration.between(now,FocusDay.next(now)).toMillis();
                 Notification.Builder b=card(c,Reminders.CHANNEL,latest,
-                        report?midnight:Math.max(1000L,untilNextHour),plan.face())
+                        report?midnight:Math.max(1000L,untilNextHour),plan.companion,plan.face())
                         .setCategory(Notification.CATEGORY_REMINDER)
                         .setContentTitle(plan.title()).setContentText(plan.body())
                         .setStyle(new Notification.BigTextStyle().bigText(plan.expanded()))
@@ -101,13 +102,14 @@ final class FocusAlerts {
         int target=d.latestOpen();
         PendingIntent next=open(c,d,target,false);
         String summary=d.logged+"/"+d.due+" logged · "+d.missed+" missed";
-        int badge=Doom.progressMood(d);
-        Notification.Builder progress=card(c,BOARD,next,midnight,badge)
+        int badge=plan.companion.progressMood(d);
+        String nudge=plan.companion==Companion.VOLDEMORT ? "\n"+Voldemort.nextStep(d) : "";
+        Notification.Builder progress=card(c,BOARD,next,midnight,plan.companion,badge)
                 .setCategory(Notification.CATEGORY_STATUS).setOnlyAlertOnce(true)
                 .setOngoing(true).setContentTitle(summary).setSubText(d.goal)
                 .setContentText(d.stats()).setProgress(d.due,d.logged,false)
-                .setStyle(new Notification.BigTextStyle().bigText(d.goal+" · "+Doom.LINES[badge]+"\n"
-                        +d.productive+" productive · "+d.personal+" personal · "+d.wasted+" wasted"
+                .setStyle(new Notification.BigTextStyle().bigText(d.goal+" · "+plan.companion.lines[badge]+"\n"
+                        +d.productive+" productive · "+d.personal+" personal · "+d.wasted+" wasted"+nudge
                         +"\n"+plan.nextLabel()));
         if (target>=0) progress.addAction(action("Log "+FocusDay.time(target),next));
         progress.addAction(action("Timeline",open(c,d,-1,false)));
@@ -116,13 +118,18 @@ final class FocusAlerts {
 
     static void test(Context c,Store db) {
         FocusDay day=db.focusDay(LocalDateTime.now());
-        int mood=db.prefs.getInt("previewMood",3);
-        db.prefs.edit().putInt("previewMood",(mood+1)%Doom.NAMES.length).apply();
+        Companion companion=GoalWidget.style(db).companion();
+        String key=companion==Companion.DOOM?"previewMood":"previewVoldemort";
+        int mood=db.prefs.getInt(key,3);
+        db.prefs.edit().putInt(key,(mood+1)%companion.names.length).apply();
+        PendingIntent tap=db.focus()?open(c,day,-1,false):PendingIntent.getActivity(c,0,
+                new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
+        String title=db.focus()?day.goal:companion.title;
         send(c.getSystemService(NotificationManager.class),-1,
-                card(c,Reminders.CHANNEL,open(c,day,-1,false),180000L,mood)
+                card(c,Reminders.CHANNEL,tap,180000L,companion,mood)
                         .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true)
-                        .setContentTitle(Doom.ALERTS[mood]).setContentText(day.goal+" · Test reminder")
-                        .setStyle(new Notification.BigTextStyle().bigText("Test only · "+Doom.LINES[mood]
+                        .setContentTitle(companion.alerts[mood]).setContentText(title+" · Test reminder")
+                        .setStyle(new Notification.BigTextStyle().bigText("Test only · "+companion.lines[mood]
                                 +" Your log is unchanged.")));
     }
 }

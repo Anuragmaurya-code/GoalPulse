@@ -32,8 +32,9 @@ final class WidgetState {
                         String detail, WidgetStyle style, FocusDay day) {
         this.day=day;
         this.style = style;
-        this.mood=day!=null?day.mood:face==VICTORY?10:face==CALM?11:face%12;
-        this.message = style==WidgetStyle.DOOM && day!=null ? Doom.cue(day) : style.message(face);
+        this.mood=day!=null ? day.mood : style==WidgetStyle.VOLDEMORT ? Voldemort.goalFace(face)
+                : face==VICTORY ? 10 : face==CALM ? 11 : face%12;
+        this.message = style.hasGallery() && day!=null ? style.companion().cue(day) : style.message(face);
         this.remaining = remaining;
         this.total = total;
         this.face = face;

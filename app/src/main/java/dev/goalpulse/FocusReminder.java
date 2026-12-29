@@ -11,12 +11,14 @@ final class FocusReminder {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a",Locale.ENGLISH);
 
     final FocusDay day;
+    final Companion companion;
     final LocalDateTime next;
     final int slot, firstSlot, attempt;
     final boolean ongoing, report, alert;
 
     FocusReminder(LocalDateTime now, FocusDay day, boolean repeat, String previousHour,
-                  int previousSlot, int startSlot) {
+                  int previousSlot, int startSlot, Companion companion) {
+        this.companion = companion;
         this.day = day;
         boolean newHour = !day.stamp().equals(previousHour);
         slot = now.getMinute() / MINUTES;
@@ -34,12 +36,16 @@ final class FocusReminder {
     }
 
     int face() {
-        return attempt > 0 ? Doom.retryFace(attempt) : day.mood;
+        if (attempt==0) return day.mood;
+        return companion==Companion.VOLDEMORT ? Voldemort.retryFace(day,attempt) : Doom.retryFace(attempt);
     }
 
     String title() {
-        if (attempt > 0) return Doom.retryTitle(day,attempt);
-        return report ? "11 PM · Your day in review" : Doom.ALERTS[day.mood];
+        if (attempt > 0) return companion==Companion.VOLDEMORT
+                ? Voldemort.retryTitle(day,attempt) : Doom.retryTitle(day,attempt);
+        if (report) return companion==Companion.VOLDEMORT
+                ? "11 PM · Voldemort’s verdict" : "11 PM · Your day in review";
+        return companion==Companion.VOLDEMORT ? Voldemort.opening(day) : companion.alerts[day.mood];
     }
 
     String body() {
@@ -49,6 +55,11 @@ final class FocusReminder {
     }
 
     String expanded() {
+        if (companion==Companion.VOLDEMORT) {
+            if (!report) return Voldemort.prompt(day,attempt);
+            String verdict=day.pending ? "One last entry. Log 11 PM." : Voldemort.today(day);
+            return day.goal+"\n"+day.report()+"\n"+verdict;
+        }
         if (attempt > 0) {
             String detail = report ? "Your day in review\n" + day.report()
                     : "Choose what you did. A note is optional.";

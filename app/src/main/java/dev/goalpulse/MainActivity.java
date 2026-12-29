@@ -452,7 +452,9 @@ public final class MainActivity extends Ui {
                 add(body,grid,style.ordinal()==0 ? 18 : 10);
             } else gap(grid,10);
             boolean active=state.style==style;
-            LinearLayout choice=col();
+            // The last style spans the row with its preview and label side by side.
+            boolean wide=style==WidgetStyle.TERMINAL;
+            LinearLayout choice=wide?row():col();
             put(grid,choice,0,WRAP,0,1);
             choice.setBackground(shape(active ? ACTIVE : PANEL,0,13));
             choice.setSelected(active);
@@ -460,10 +462,10 @@ public final class MainActivity extends Ui {
             choice.setContentDescription(style.title+(active?", selected":", select this style"));
             ImageView image=new ImageView(this);
             image.setImageBitmap(WidgetCanvas.render(this,state.styled(style),2f));
-            put(choice,image,MATCH,imageHeight,0,0);
+            put(choice,image,wide?imageHeight*2:MATCH,imageHeight,0,0);
             LinearLayout caption=row();
             pad(caption,6,6);
-            add(choice,caption,3);
+            if (wide) flex(choice,caption); else add(choice,caption,3);
             flex(caption,text(style.title,13,active?MINT:TEXT,true));
             View indicator=new View(this);
             indicator.setBackground(shape(active ? MINT : 0,active ? MINT : SUB,10));
@@ -471,19 +473,24 @@ public final class MainActivity extends Ui {
             choice.setOnClickListener(v->{
                 if (style==state.style) return;
                 db.prefs.edit().putString(GoalWidget.STYLE,style.name()).apply();
-                GoalWidget.refresh(this);
+                if (state.style.companion()!=style.companion() && db.focus()) Reminders.sync(this);
+                else GoalWidget.refresh(this);
                 render(true);
             });
         }
         String info;
         switch(state.style) {
+            case VOLDEMORT: info=db.focus()
+                    ? "Voldemort joins Today and your reminders. Expect sarcasm, a next step and the occasional compliment."
+                    : "Voldemort adds a portrait and a nudge to each goal reminder. Your own message stays first.";
+                break;
             case KANYE: info="Short excerpts from Kanye West’s 2018 posts rotate with your goals."; break;
             case KOHLI: info="Cricket prompts and changing match-day portraits. Clear the list for the winning smile."; break;
             case TERMINAL: info="The squares fill as you check off goals. A white square marks the next step."; break;
             default: info="Doom reacts to your check-ins. A missed hour is different from an hour you mark as wasted.";
         }
         add(body,text(info,14,SUB,false),13);
-        if (state.style==WidgetStyle.DOOM) add(body,link("Explore 12 moods",focus::gallery),3);
+        if (state.style.hasGallery()) add(body,link("Explore 12 moods",focus::gallery),3);
         if (!placed) {
             add(body,primary("Add to home screen",this::requestWidget),15);
         } else {
@@ -562,7 +569,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.2.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.3.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

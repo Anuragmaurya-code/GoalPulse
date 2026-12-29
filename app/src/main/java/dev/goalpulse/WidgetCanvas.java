@@ -16,6 +16,7 @@ import java.lang.ref.SoftReference;
 /** Only the small finished frame goes to the launcher. */
 final class WidgetCanvas implements WidgetArt.Surface {
     private static SoftReference<Bitmap> cache = new SoftReference<>(null);
+    private static SoftReference<Bitmap> wizardCache = new SoftReference<>(null);
     private final Context context;
     private final Canvas canvas;
     private final float width;
@@ -42,7 +43,25 @@ final class WidgetCanvas implements WidgetArt.Surface {
         return bmp;
     }
 
-    static Bitmap portrait(Context context,int mood) {
+    private static Bitmap wizardSheet(Context context) {
+        Bitmap sheet=wizardCache.get();
+        if (sheet==null) {
+            sheet=BitmapFactory.decodeResource(context.getResources(),R.drawable.voldemort);
+            wizardCache=new SoftReference<>(sheet);
+        }
+        return sheet;
+    }
+
+    private static Rect wizardBounds(int mood) {
+        int x=Voldemort.left(mood), y=Voldemort.top(mood);
+        return new Rect(x,y,x+Voldemort.SIZE,y+Voldemort.SIZE);
+    }
+
+    static Bitmap portrait(Context context,Companion companion,int mood) {
+        if (companion==Companion.VOLDEMORT) {
+            Rect r=wizardBounds(mood);
+            return Bitmap.createBitmap(wizardSheet(context),r.left,r.top,r.width(),r.height());
+        }
         Bitmap b=Bitmap.createBitmap(240,240,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(b);
         c.drawColor(Doom.SHADOWS[mood]);
@@ -82,7 +101,7 @@ final class WidgetCanvas implements WidgetArt.Surface {
         path.close();
         canvas.drawPath(path,p);
     }
-    public void portrait(int index,float x,float size) {
+    private Bitmap portraitSheet() {
         Bitmap sheet=cache.get();
         if (sheet==null) {
             BitmapFactory.Options opts=new BitmapFactory.Options();
@@ -90,11 +109,21 @@ final class WidgetCanvas implements WidgetArt.Surface {
             sheet=BitmapFactory.decodeResource(context.getResources(),R.drawable.portraits,opts);
             cache=new SoftReference<>(sheet);
         }
-        int n=sheet.getWidth()/3;
-        int sx=index%3*n, sy=index/3*n;
+        return sheet;
+    }
+    public void portrait(WidgetStyle style,int index,float x,float size) {
+        boolean wizard=style==WidgetStyle.VOLDEMORT;
+        Bitmap sheet=wizard?wizardSheet(context):portraitSheet();
+        Rect source;
+        if (wizard) source=wizardBounds(index);
+        else {
+            int n=sheet.getWidth()/3;
+            int sx=index%3*n, sy=index/3*n;
+            source=new Rect(sx+1,sy+1,sx+n-1,sy+n-1);
+        }
         float y=300-size;
         paint(0xffffffff,0);
-        canvas.drawBitmap(sheet,new Rect(sx+1,sy+1,sx+n-1,sy+n-1),new RectF(x,y,x+size,300),p);
+        canvas.drawBitmap(sheet,source,new RectF(x,y,x+size,300),p);
         p.setShader(new LinearGradient(x,0,x+size*.19f,0,0xff000000,0x00000000,Shader.TileMode.CLAMP));
         canvas.drawRect(x-1,y,x+size*.2f,300,p);
         p.setShader(null);

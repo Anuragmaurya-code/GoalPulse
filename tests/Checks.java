@@ -94,7 +94,7 @@ public class Checks {
     static FocusReminder reminder(LocalDateTime now,List<FocusDay.Log> saved,boolean repeat,FocusReminder last) {
         FocusDay day=new FocusDay(now,"Job switch",saved);
         return new FocusReminder(now,day,repeat,last==null?"":last.day.stamp(),
-                last==null?0:last.slot,last==null?0:last.firstSlot);
+                last==null?0:last.slot,last==null?0:last.firstSlot,Companion.DOOM);
     }
 
     static void checkRetries() {
@@ -164,6 +164,89 @@ public class Checks {
         eq(midnight.next,at(7,0).plusDays(1));
     }
 
+    static void checkVoldemort() {
+        Companion wizard=WidgetStyle.VOLDEMORT.companion();
+        eq(wizard,Companion.VOLDEMORT);
+        eq(WidgetStyle.from("VOLDEMORT"),WidgetStyle.VOLDEMORT);
+        eq(WidgetStyle.from(null).companion(),Companion.DOOM);
+        for (WidgetStyle s:WidgetStyle.values())
+            if (s!=WidgetStyle.VOLDEMORT) eq(s.companion(),Companion.DOOM);
+        for (String[] bank:new String[][]{wizard.names,wizard.alerts,wizard.lines}) {
+            eq(bank.length,12);
+            eq(new java.util.HashSet<>(Arrays.asList(bank)).size(),12);
+        }
+        eq(wizard.shadows.length,12);
+        eq(wizard.colors.length,12);
+        java.util.Set<String> retries=new java.util.HashSet<>();
+        java.util.Set<Integer> badges=new java.util.HashSet<>();
+        for(int h=7;h<=23;h++) {
+            for (int kind:new int[]{-1,0,5,6}) {
+                List<FocusDay.Log> entries=new ArrayList<>();
+                for(int i=7;i<h && kind>=0;i++) entries.add(entry(i,kind));
+                FocusDay d=new FocusDay(at(h,0),"Job switch",entries);
+                WidgetState widget=WidgetState.focus(d,false,WidgetStyle.VOLDEMORT);
+                eq(widget.description().contains("Job switch"),false);
+                eq(widget.remaining,d.open);
+                eq(widget.mood,d.mood);
+                eq(widget.message,wizard.cue(d));
+                eq(wizard.progressMood(d)!=d.mood,true);
+                eq(widget.styled(WidgetStyle.DOOM).message,Doom.cue(d));
+                java.util.Set<String> titles=new java.util.HashSet<>();
+                int previous=-1;
+                for(int i=0;i<FocusReminder.SLOTS;i++) {
+                    LocalDateTime now=at(h,i*5);
+                    FocusReminder r=new FocusReminder(now,d,true,i==0?"":d.stamp(),i-1,0,wizard);
+                    eq(r.attempt,i);
+                    eq(r.next,now.plusMinutes(5));
+                    eq(r.alert,true);
+                    eq(r.ongoing,true);
+                    eq(r.body().contains(d.goal),true);
+                    eq(r.expanded().contains(d.goal),true);
+                    eq(r.expanded().contains("practice"),false);
+                    eq(titles.add(r.title()),true);
+                    eq(r.face()>=0 && r.face()<12,true);
+                    eq(r.face()!=previous,true);
+                    previous=r.face();
+                    badges.add(previous);
+                    if (i>0) retries.add(r.title());
+                    if (h==23) eq(r.expanded().contains(d.report()),true);
+                    else eq(r.expanded().contains(FocusDay.range(h)),true);
+                    // Switching companions during a retry changes the card without another sound.
+                    FocusReminder switched=new FocusReminder(now,d,true,d.stamp(),i,0,Companion.DOOM);
+                    eq(switched.alert,false);
+                    eq(switched.next,r.next);
+                    eq(switched.title().equals(r.title()),false);
+                }
+                entries.add(entry(h,0));
+                FocusDay logged=new FocusDay(at(h,56),d.goal,entries);
+                FocusReminder saved=new FocusReminder(at(h,56),logged,true,d.stamp(),11,0,wizard);
+                eq(saved.ongoing,false);
+                eq(saved.alert,false);
+                if (h==23) eq(saved.expanded().contains("Log 11 PM"),false);
+                eq(wizard.progressMood(logged),logged.mood);
+                FocusReminder quiet=new FocusReminder(at(h,6),d,false,d.stamp(),0,0,wizard);
+                eq(quiet.alert,false);
+                eq(quiet.next,FocusDay.next(at(h,6)));
+            }
+        }
+        eq(retries.size(),22);
+        eq(badges.size(),11); // Victory is for logged work. Check all twelve Today states below.
+        for (int i=0;i<12;i++) {
+            WidgetState w=WidgetPreview.wizardExample(i);
+            eq(w.mood,i);
+            eq(w.style,WidgetStyle.VOLDEMORT);
+            eq(wizard.today(w.day).isEmpty(),false);
+        }
+        java.util.Set<String> jobs=new java.util.HashSet<>(), other=new java.util.HashSet<>();
+        for (int hour=7;hour<=21;hour++) {
+            jobs.add(Voldemort.nextStep(new FocusDay(at(hour,0),"  JOB   switch ",new ArrayList<>())));
+            other.add(Voldemort.nextStep(new FocusDay(at(hour,0),"Learn piano",new ArrayList<>())));
+        }
+        eq(jobs.size(),8);
+        eq(other.size(),6);
+        eq(java.util.Collections.disjoint(jobs,other),true);
+    }
+
     static void checkReport() {
         FocusDay.Choice custom=new FocusDay.Choice("  Mock   Interview  ",FocusDay.PRODUCTIVE);
         eq(custom.name,"Mock Interview");
@@ -202,6 +285,7 @@ public class Checks {
     public static void main(String[] args) {
         checkFocus();
         checkRetries();
+        checkVoldemort();
         checkReport();
         Goal daily = Goal.sample(false), journal = Goal.sample(true);
         eq(daily.next(at(6,59), false), at(7,0));

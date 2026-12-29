@@ -7,7 +7,7 @@ final class WidgetArt {
         void disc(float x, float y, float r, int color);
         void line(float x, float y, float dx, float dy, float stroke, int color);
         void poly(int color, float... points);
-        void portrait(int index, float x, float size);
+        void portrait(WidgetStyle style, int index, float x, float size);
         float measure(String value, float size, boolean bold);
         void text(String value, float x, float baseline, float size, boolean bold, int color);
     }
@@ -25,9 +25,9 @@ final class WidgetArt {
         if (urgent) accent = state.style == WidgetStyle.DOOM ? 0xffff945e : 0xffffbc70;
         int shade = state.style == WidgetStyle.KOHLI ? 0xff09182b :
                 state.style == WidgetStyle.KANYE ? 0xff1d1710 : 0xff071e14;
-        boolean doom=state.style==WidgetStyle.DOOM;
-        if (doom) accent=Doom.COLORS[state.mood];
-        s.background(doom?Doom.SHADOWS[state.mood]:done ? 0xff0b2518 : shade, 0xff000000, 46);
+        boolean expressive=state.style.hasGallery();
+        if (expressive) accent=state.style.companion().colors[state.mood];
+        s.background(expressive?state.style.companion().shadows[state.mood]:done ? 0xff0b2518 : shade, 0xff000000, 46);
         float side = Math.min(289, w * .47f);
         boolean terminal = state.style == WidgetStyle.TERMINAL;
         if (terminal) {
@@ -35,14 +35,16 @@ final class WidgetArt {
             grid(s,w,side,accent,state);
         } else if (state.style == WidgetStyle.DOOM) {
             Mask.draw(s,w,side,state.mood);
+        } else if (state.style==WidgetStyle.VOLDEMORT) {
+            s.portrait(state.style,state.mood,w-side,side);
         } else {
             int column = done && state.total != 0 ? 2 : urgent || (face < 10 && face % 2 == 1) ? 1 : 0;
-            s.portrait(column + (state.style == WidgetStyle.KANYE ? 3 : 0), w - side, side);
+            s.portrait(state.style,column + (state.style == WidgetStyle.KANYE ? 3 : 0), w - side, side);
         }
 
         boolean compact=w<495;
         float left = compact?22:37, max = w - side - left + (terminal ? -6 : 15);
-        if (doom) max-=22;
+        if (expressive) max-=22;
         boolean hasTitle = !state.detail.isEmpty();
         if (!done) {
             String n = String.valueOf(state.remaining);
@@ -51,7 +53,7 @@ final class WidgetArt {
             s.text(n,left-2,97,numeric,true,accent);
             float x = left + s.measure(n,numeric,true) + 12;
             float label = fit(s,"LEFT",titleWidth+left-x,39,true);
-            String units=doom && state.day!=null?"OPEN":"LEFT";
+            String units=expressive && state.day!=null?"OPEN":"LEFT";
             s.text(units,x,95,fit(s,units,titleWidth+left-x,label,true),true,WHITE);
             if (hasTitle) {
                 float size=compact?Math.max(22,fit(s,state.detail,max,34,true)):39;
@@ -59,7 +61,7 @@ final class WidgetArt {
                 s.text(name,left,151,size,true,WHITE);
             }
             wrapped(s,state.message,left,hasTitle ? 196 : 167,max,hasTitle ? 34 : 42,hasTitle ? 2 : 3);
-        } else if (doom && state.day!=null) {
+        } else if (expressive && state.day!=null) {
             s.text(state.headline,left,95,fit(s,state.headline,max,68,true),true,accent);
             float size=compact?Math.max(22,fit(s,state.detail,max,34,true)):35;
             s.text(shorten(s,state.detail,max,size,true),left,149,size,true,WHITE);

@@ -44,7 +44,7 @@ final class FocusUi {
         EditText title=a.field("Job switch","One goal",60,1);
         a.add(hero,title,10);
         a.add(hero,a.text("Check in every hour from 7 AM to 11 PM. Pick an activity and add a note if you want.",16,TEXT,false),16);
-        a.add(hero,a.text("Doom reminds you every 5 minutes until you save or the hour changes. You can turn off repeats in Settings.",15,SUB,false),12);
+        a.add(hero,a.text("GoalPulse reminds you every 5 minutes until you save or the hour changes. You can turn off repeats in Settings.",15,SUB,false),12);
         a.add(hero,a.text("Busy at 5 PM? Fill in that hour later today. The timeline resets at midnight.",15,SUB,false),12);
         a.add(a.body,a.primary("Start hourly check-ins",()->{
             String value=title.getText().toString().trim();
@@ -60,12 +60,12 @@ final class FocusUi {
         a.add(a.body,a.text("Your logs stay on this phone. No account needed.",14,SUB,false),14);
     }
 
-    private ImageView portrait(int mood) {
+    private ImageView portrait(Companion companion,int mood) {
         ImageView v=new ImageView(a);
-        v.setBackground(a.shape(Doom.SHADOWS[mood],0,13));
+        v.setBackground(a.shape(companion.shadows[mood],0,13));
         v.setClipToOutline(true);
-        v.setImageBitmap(WidgetCanvas.portrait(a,mood));
-        v.setContentDescription("Doom · "+Doom.NAMES[mood]);
+        v.setImageBitmap(WidgetCanvas.portrait(a,companion,mood));
+        v.setContentDescription(companion.title+" · "+companion.names[mood]);
         return v;
     }
 
@@ -82,9 +82,10 @@ final class FocusUi {
         String title=day.due==0?"Ready for today":day.pending?FocusDay.range(day.hour):
                 day.missed==0?"All caught up":day.missed+" missed";
         a.add(detail,a.text(title,21,TEXT,true),7);
-        a.add(detail,a.text(Doom.LINES[day.mood],15,SUB,false),5);
+        Companion companion=GoalWidget.style(db).companion();
+        a.add(detail,a.text(companion.today(day),15,SUB,false),5);
         a.gap(top,8);
-        a.put(top,portrait(day.mood),a.dp(80),a.dp(80),0,0);
+        a.put(top,portrait(companion,day.mood),a.dp(80),a.dp(80),0,0);
         if (day.due>0) {
             int target=day.latestOpen();
             String action=day.pending?"Log "+FocusDay.time(day.hour):target>=0?"Catch up  ·  "+FocusDay.time(target):"Edit "+FocusDay.time(day.hour);
@@ -336,7 +337,9 @@ final class FocusUi {
         LinearLayout box=a.col();
         a.pad(box,22,17);
         LinearLayout controls=a.row();
-        ImageView picture=portrait(0);
+        Companion companion=GoalWidget.style(db).companion();
+        int count=companion.names.length;
+        ImageView picture=portrait(companion,0);
         picture.setAdjustViewBounds(true);
         TextView counter=a.label("",SUB);
         TextView title=a.text("",22,TEXT,true);
@@ -345,20 +348,23 @@ final class FocusUi {
         a.put(box,picture,MATCH,a.dp(210),12,0);
         a.add(box,title,12);
         a.add(box,line,3);
+        TextView prompt=a.text("",15,SUB,false);
+        if (companion==Companion.VOLDEMORT) a.add(box,prompt,8);
         a.add(box,controls,14);
         int[] selected={0};
         Runnable render=()->{
             int i=selected[0];
-            counter.setText("DOCTOR DOOM   /   "+(i+1)+" OF 12");
-            title.setText(Doom.NAMES[i]);
-            line.setText(Doom.LINES[i]);
-            picture.setImageBitmap(WidgetCanvas.portrait(a,i));
-            picture.setBackground(a.shape(Doom.SHADOWS[i],0,13));
-            picture.setContentDescription(Doom.NAMES[i]);
+            counter.setText(companion.title.toUpperCase(Locale.ENGLISH)+"   /   "+(i+1)+" OF "+count);
+            prompt.setText("“"+companion.alerts[i]+"”");
+            title.setText(companion.names[i]);
+            line.setText(companion.lines[i]);
+            picture.setImageBitmap(WidgetCanvas.portrait(a,companion,i));
+            picture.setBackground(a.shape(companion.shadows[i],0,13));
+            picture.setContentDescription(companion.names[i]);
         };
-        a.flex(controls,a.secondary("Previous",()->{selected[0]=(selected[0]+11)%12;render.run();}));
+        a.flex(controls,a.secondary("Previous",()->{selected[0]=(selected[0]+count-1)%count;render.run();}));
         a.gap(controls,8);
-        a.flex(controls,a.primary("Next",()->{selected[0]=(selected[0]+1)%12;render.run();}));
+        a.flex(controls,a.primary("Next",()->{selected[0]=(selected[0]+1)%count;render.run();}));
         render.run();
         ScrollView scroller=new ScrollView(a);
         scroller.addView(box);

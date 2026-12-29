@@ -2,11 +2,12 @@ package dev.goalpulse;
 
 /** Each mode has one local message per rotation slot. See README for the archived post sources. */
 enum WidgetStyle {
-    DOOM("Doctor Doom", "Doomsday", new String[]{
+    DOOM(Companion.DOOM.title, "Doomsday", new String[]{
             "Own this day.","I’m watching.","Lost an hour?","Clock’s ticking.","Seriously?",
             "Enough excuses.","Time to reset.","Make a plan.","Keep going.","Keep your crown.",
             "Win the hour.","Take a breath.","One more move.","Finish strong."
     }),
+    VOLDEMORT(Companion.VOLDEMORT.title, "Dark Lord", Voldemort.GOAL_LINES),
     KOHLI("Virat Kohli", "Chase", new String[]{
             "First ball. Focus.", "Find your rhythm.", "Trust the practice.", "Play it straight.", "Stay at the crease.",
             "Keep it moving.", "Run the single.", "Win this over.", "Back yourself.", "Hold your nerve.",
@@ -36,6 +37,13 @@ enum WidgetStyle {
         for (WidgetStyle style : values()) if (style.name().equals(pref)) return style;
         return DOOM;
     }
+
+    // Portrait-only styles keep the original hourly companion.
+    Companion companion() {
+        return this==VOLDEMORT ? Companion.VOLDEMORT : Companion.DOOM;
+    }
+
+    boolean hasGallery() { return this==DOOM || this==VOLDEMORT; }
 
     String message(int slot) {
         if (slot >= WidgetState.CALM) return "";
