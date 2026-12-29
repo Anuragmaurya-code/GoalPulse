@@ -21,7 +21,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "pulse.db", null, 2);
+        super(c, "pulse.db", null, 3);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
             prefs.edit().remove("wall").remove("theme").remove("position").remove("wallError")
@@ -37,10 +37,12 @@ final class Store extends SQLiteOpenHelper {
                 + " recorded INTEGER, PRIMARY KEY(goal, slot))");
         db.execSQL("CREATE INDEX recent ON entries(recorded DESC)");
         addFocus(db);
+        addActivities(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion<2) addFocus(db);
+        if (oldVersion<3) addActivities(db);
     }
 
     private static void addFocus(SQLiteDatabase db) {
@@ -49,15 +51,31 @@ final class Store extends SQLiteOpenHelper {
                 +" PRIMARY KEY(day,hour))");
     }
 
+    private static void addActivities(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE focus_log ADD COLUMN activity_name TEXT");
+        db.execSQL("CREATE TABLE custom_activity (normalized TEXT PRIMARY KEY, name TEXT NOT NULL,"
+                +" category INTEGER NOT NULL CHECK(category IN (0,5,6)))");
+    }
+
+    List<FocusDay.Choice> activities() {
+        List<FocusDay.Choice> choices=new ArrayList<>();
+        try (Cursor c=getReadableDatabase().rawQuery(
+                "SELECT name,category FROM custom_activity ORDER BY rowid DESC",null)) {
+            while (c.moveToNext()) choices.add(new FocusDay.Choice(c.getString(0),c.getInt(1)));
+        }
+        for (int i=0;i<FocusDay.ACTIVITIES.length;i++) choices.add(new FocusDay.Choice(null,i));
+        return choices;
+    }
+
     boolean focus() { return prefs.getBoolean("focusMode",true); }
     boolean started() { return prefs.getBoolean("started",false); }
     String primary() { return prefs.getString("focusTitle","Job switch"); }
 
     private List<FocusDay.Log> logs(String suffix,String... args) {
         List<FocusDay.Log> result=new ArrayList<>();
-        try (Cursor c=getReadableDatabase().rawQuery("SELECT day,hour,activity,goal,note FROM focus_log "+suffix,args)) {
+        try (Cursor c=getReadableDatabase().rawQuery("SELECT day,hour,activity,goal,note,activity_name FROM focus_log "+suffix,args)) {
             while (c.moveToNext()) result.add(new FocusDay.Log(LocalDate.parse(c.getString(0)),c.getInt(1),
-                    c.getInt(2),c.getString(3),c.getString(4)));
+                    new FocusDay.Choice(c.getString(5),c.getInt(2)),c.getString(3),c.getString(4)));
         }
         return result;
     }
@@ -75,7 +93,17 @@ final class Store extends SQLiteOpenHelper {
         cv.put("activity",log.activity);
         cv.put("goal",log.goal);
         cv.put("note",log.note);
-        getWritableDatabase().replaceOrThrow("focus_log",null,cv);
+        cv.put("activity_name",log.name);
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (!log.name.equals(FocusDay.ACTIVITIES[log.activity])) {
+                db.execSQL("INSERT OR IGNORE INTO custom_activity(normalized,name,category) VALUES (?,?,?)",
+                        new Object[]{FocusDay.Choice.key(log.name),log.name,log.activity});
+            }
+            db.replaceOrThrow("focus_log",null,cv);
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
         return true;
     }
     void removeHour(FocusDay.Log log) {

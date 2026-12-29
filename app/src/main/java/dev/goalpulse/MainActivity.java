@@ -40,6 +40,7 @@ public final class MainActivity extends Ui {
         @Override public void run() {
             if (visible.get()!=MainActivity.this) return;
             Reminders.sync(MainActivity.this);
+            ReportWallpaper.check(MainActivity.this,null);
             refreshIfVisible();
             watchClock();
         }
@@ -101,6 +102,7 @@ public final class MainActivity extends Ui {
         visible = new WeakReference<>(this);
         watchClock();
         Reminders.sync(this);
+        ReportWallpaper.check(this,null);
         refreshIfVisible();
         if (pendingOpen != null) handleOpen();
     }
@@ -452,8 +454,7 @@ public final class MainActivity extends Ui {
             boolean active=state.style==style;
             LinearLayout choice=col();
             put(grid,choice,0,WRAP,0,1);
-            choice.setPadding(dp(4),dp(4),dp(4),dp(5));
-            choice.setBackground(shape(active ? ACTIVE : PANEL,active ? MINT : EDGE,13));
+            choice.setBackground(shape(active ? ACTIVE : PANEL,0,13));
             choice.setSelected(active);
             choice.setFocusable(true);
             choice.setContentDescription(style.title+(active?", selected":", select this style"));
@@ -532,6 +533,7 @@ public final class MainActivity extends Ui {
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
         focus.settings();
+        if (db.focus()) ReportWallpaper.settings(this);
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
@@ -560,7 +562,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.1.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.2.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

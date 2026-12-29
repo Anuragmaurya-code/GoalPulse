@@ -4,5 +4,5 @@ cd "$(dirname "$0")/.."
 out=app/build/checks
 mkdir -p "$out"
 src=app/src/main/java/dev/goalpulse
-javac --release 8 -encoding UTF-8 -d "$out" "$src"/{FocusDay,FocusReminder,Doom,Goal,WidgetState,WidgetArt,WidgetStyle,Mask}.java tests/*.java
+javac --release 8 -encoding UTF-8 -d "$out" "$src"/{FocusDay,FocusReminder,DayReport,Doom,Goal,WidgetState,WidgetArt,WidgetStyle,Mask}.java tests/*.java
 java -cp "$out" dev.goalpulse.Checks

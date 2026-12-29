@@ -3,23 +3,46 @@ package dev.goalpulse;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Locale;
 
 /** A slot is named by its ending clock hour. 17 means the 4–5 PM block. */
 final class FocusDay {
     static final int FIRST=7, LAST=23, COUNT=LAST-FIRST+1;
     static final String[] ACTIVITIES={"DSA","Backend / Spring Boot","System Design",
             "Job Applications","Interview Preparation","Office / Personal","Wasted Hour"};
-    static final int PERSONAL=5, WASTED=6;
+    static final int PRODUCTIVE=0, PERSONAL=5, WASTED=6;
+    // The original seven numeric values remain readable. A named activity also
+    // records its own label, using the number only for its progress category.
+    static final class Choice {
+        final String name;
+        final int activity;
+        Choice(String name,int activity) {
+            if(activity<0 || activity>=ACTIVITIES.length) throw new IllegalArgumentException("Activity");
+            this.name=name==null?ACTIVITIES[activity]:clean(name);
+            if(this.name.isEmpty()) throw new IllegalArgumentException("Empty activity");
+            this.activity=activity;
+        }
+        static String clean(String value) { return value.trim().replaceAll("\\s+"," "); }
+        static String key(String value) { return clean(value).toLowerCase(Locale.ROOT); }
+        boolean matches(String query) { return key(name).contains(key(query)); }
+        boolean builtin() { return name.equals(ACTIVITIES[activity]); }
+    }
     static final class Log {
         final LocalDate day;
         final int hour, activity;
-        final String goal, note;
+        final String goal, note, name;
         Log(LocalDate day,int hour,int activity,String goal,String note) {
-            if (hour<FIRST || hour>LAST || activity<0 || activity>=ACTIVITIES.length)
+            this(day,hour,new Choice(null,activity),goal,note);
+        }
+        Log(LocalDate day,int hour,Choice choice,String goal,String note) {
+            if (hour<FIRST || hour>LAST)
                 throw new IllegalArgumentException("Invalid hourly entry");
             this.day=day;
             this.hour=hour;
-            this.activity=activity;
+            this.activity=choice.activity;
+            this.name=choice.name;
             this.goal=goal;
             this.note=note;
         }
@@ -40,7 +63,7 @@ final class FocusDay {
         due=Math.max(0,hour-FIRST+1);
         for (Log log:logs) if (log.day.equals(date) && log.hour<=hour) entries[log.hour]=log;
         int work=0, off=0, lost=0, topCount=0, chain=0;
-        int[] counts=new int[ACTIVITIES.length];
+        Map<String,Integer> counts=new HashMap<>();
         String topName="";
         for (int i=FIRST;i<=hour;i++) {
             Log log=entries[i];
@@ -50,9 +73,11 @@ final class FocusDay {
             }
             if (log.productive()) { work++; chain++; }
             else { chain=0; if (log.activity==PERSONAL) off++; else lost++; }
-            if (++counts[log.activity]>topCount) {
-                topName=ACTIVITIES[log.activity];
-                topCount=counts[log.activity];
+            int frequency=counts.getOrDefault(log.name,0)+1;
+            counts.put(log.name,frequency);
+            if (frequency>topCount) {
+                topName=log.name;
+                topCount=frequency;
             }
         }
         productive=work;

@@ -110,7 +110,7 @@ public final class WidgetPreview implements WidgetArt.Surface {
             if(index==0) ImageIO.write(paintWidget(atlas,sample(style,3,"Job switch",1),600),"png",new File(out,"widget_preview.png"));
             grid.drawImage(widget,10+index%2*630,10+index/2*330,null);
             for(int slot=0;slot<16;slot++) {
-                for(int width:new int[]{495,540,600,650,750,900,1140}) {
+                for(int width:new int[]{285,300,350,400,480,495,540,600,650,750,900,1140,1350}) {
                     paintWidget(atlas,sample(style,slot,"",1),width);
                     paintWidget(atlas,sample(style,slot,"Complete all the interview questions before dinner",123),width);
                 }
@@ -122,12 +122,12 @@ public final class WidgetPreview implements WidgetArt.Surface {
             java.util.List<FocusDay.Log> marks=new java.util.ArrayList<>();
             for(int slot=hr;slot>=Math.min(hr,6);slot--) {
                 FocusDay day=new FocusDay(now,"My extremely long interview preparation goal",marks);
-                for(int width:new int[]{495,600,1140})
+                for(int width:new int[]{285,300,380,495,600,1140})
                     paintWidget(atlas,WidgetState.focus(day,true,WidgetStyle.DOOM),width);
                 if(slot>=7) marks.add(new FocusDay.Log(day.date,slot,0,day.goal,""));
             }
         }
         ImageIO.write(matrix,"png",new File(out,"GoalPulse-styles.png"));
-        System.out.println("PASS  4 widget styles, 16 states, 7 widths, hidden and long goal names");
+        System.out.println("PASS  4 widget styles, 16 states, 13 widths, hidden and long goal names");
     }
 }

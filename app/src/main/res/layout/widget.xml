@@ -2,6 +2,8 @@
     android:id="@+id/face"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:scaleType="fitCenter"
+    android:padding="0dp"
+    android:background="@android:color/transparent"
+    android:scaleType="fitXY"
     android:contentDescription="@string/widget_summary"
     android:src="@drawable/widget_preview" />

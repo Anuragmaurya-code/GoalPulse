@@ -30,8 +30,8 @@ final class WidgetCanvas implements WidgetArt.Surface {
     }
 
     static Bitmap render(Context c, WidgetState state, float ratio) {
-        // Keep a compact shape inside legacy square placements until the user resizes.
-        ratio = ratio < 1.44f ? 2f : Math.max(1.65f, Math.min(3.8f,ratio));
+        // Fill the launcher allocation even when an old two-row placement survives an update.
+        ratio = Math.max(.95f,Math.min(4.5f,ratio));
         int h = Math.min(WidgetArt.HEIGHT, Math.round(632 / ratio));
         int w = Math.round(ratio * h);
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

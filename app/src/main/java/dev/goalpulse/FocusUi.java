@@ -29,8 +29,8 @@ final class FocusUi {
     private AlertDialog editor;
     private EditText note;
     private LocalDate editDate;
-    private int editHour,selection;
-    private TextView[] choices;
+    private int editHour;
+    private ActivityPicker picker;
 
     FocusUi(MainActivity activity) { a=activity; db=a.db; }
     private int color(int index) {
@@ -142,7 +142,7 @@ final class FocusUi {
             TextView at=a.text(FocusDay.time(h),14,TEXT,true);
             at.setTypeface(Typeface.MONOSPACE);
             a.put(row,at,a.dp(66),WRAP,0,0);
-            String status=e!=null?FocusDay.ACTIVITIES[e.activity]:h==day.hour?"Check in":"Missed";
+            String status=e!=null?e.name:h==day.hour?"Check in":"Missed";
             int ink=e!=null?color(e.activity):h==day.hour?MINT:PINK;
             LinearLayout item=a.col();
             a.flex(row,item);
@@ -177,7 +177,11 @@ final class FocusUi {
         state.putString("editDay",editDate.toString());
         state.putInt("editHour",editHour);
         state.putString("editNote",note.getText().toString());
-        state.putInt("activity",selection);
+        state.putString("search",picker.query());
+        if (picker.selected!=null) {
+            state.putInt("activity",picker.selected.activity);
+            state.putString("choice",picker.selected.name);
+        }
     }
     void restore(Bundle state) {
         missedOnly=state.getBoolean("missedOnly");
@@ -186,21 +190,16 @@ final class FocusUi {
                 edit(LocalDate.parse(state.getString("editDay")),state.getInt("editHour"));
                 if(editor!=null && editor.isShowing()) {
                     note.setText(state.getString("editNote"));
-                    select(state.getInt("activity"));
+                    picker.restore(state.containsKey("choice")?
+                            new FocusDay.Choice(state.getString("choice"),state.getInt("activity")):null,
+                            state.getString("search",""));
                 }
             });
     }
 
-    private void select(int index) {
-        selection=index;
-        for (int i=0;i<choices.length;i++) {
-            boolean selected=selection==i;
-            TextView t=choices[i];
-            t.setSelected(selected);
-            t.setBackground(a.shape(selected?color(i):RAISED,0,9));
-            t.setTextColor(selected?INK:TEXT);
-        }
-        editor.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(index>=0);
+    private void updateSave() {
+        if (editor!=null && editor.isShowing() && editor.getButton(AlertDialog.BUTTON_POSITIVE)!=null)
+            editor.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(picker.selected!=null);
     }
 
     void edit(LocalDate day,int hour) {
@@ -219,21 +218,11 @@ final class FocusUi {
         String goal=previous==null?db.primary():previous.goal;
         LinearLayout box=a.col();
         a.pad(box,20,12);
-        ScrollView scroll=new ScrollView(a);
-        scroll.addView(box);
         a.add(box,a.label(day.format(DAY).toUpperCase(Locale.ENGLISH),MINT),2);
         a.add(box,a.text(FocusDay.range(hour),25,TEXT,true),6);
-        a.add(box,a.text("Pick the main activity for this hour.",15,SUB,false),8);
-        choices=new TextView[FocusDay.ACTIVITIES.length];
-        for(int i=0;i<choices.length;i++) {
-            final int index=i;
-            TextView t=a.secondary(FocusDay.ACTIVITIES[i],()->select(index));
-            t.setGravity(Gravity.CENTER_VERTICAL);
-            a.pad(t,14,8);
-            choices[i]=t;
-            a.add(box,t,6);
-        }
+        picker=new ActivityPicker(a,box,this::updateSave);
         note=a.field(previous==null?"":previous.note,"Optional note",2000,2);
+        note.setMaxLines(3);
         a.add(box,note,12);
         if (previous!=null) a.add(box,a.button("Remove check-in",0,PINK,()->
                 new AlertDialog.Builder(a).setTitle("Reopen "+FocusDay.time(hour)+"?")
@@ -243,13 +232,14 @@ final class FocusUi {
                             editor.dismiss();
                             a.changed();
                         }).show()),8);
-        editor=new AlertDialog.Builder(a).setView(scroll).setNegativeButton("Cancel",null)
+        editor=new AlertDialog.Builder(a).setView(box).setNegativeButton("Cancel",null)
                 .setPositiveButton("Save "+FocusDay.time(hour),null).create();
         editor.setOnShowListener(ignored->{
-            select(previous==null?-1:previous.activity);
+            if (previous!=null) picker.restore(new FocusDay.Choice(previous.name,previous.activity),"");
+            updateSave();
             editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                if(selection<0) return;
-                if (!db.saveHour(new FocusDay.Log(day,hour,selection,goal,note.getText().toString().trim()))) {
+                if(picker.selected==null) return;
+                if (!db.saveHour(new FocusDay.Log(day,hour,picker.selected,goal,note.getText().toString().trim()))) {
                     a.toast("That day has ended. Today’s log is still open.");
                 }
                 editor.dismiss();
@@ -257,7 +247,7 @@ final class FocusUi {
             });
         });
         editor.show();
-        editor.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        editor.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
     }
 
     void history() {
@@ -276,7 +266,7 @@ final class FocusUi {
             }
             LinearLayout card=a.card(8);
             a.add(card,a.label(FocusDay.time(log.hour)+"    /    "+log.goal,SUB),0);
-            a.add(card,a.text(FocusDay.ACTIVITIES[log.activity],17,color(log.activity),true),7);
+            a.add(card,a.text(log.name,17,color(log.activity),true),7);
             if (!log.note.isEmpty()) {
                 TextView text=a.text(log.note,15,TEXT,false);
                 text.setTextIsSelectable(true);

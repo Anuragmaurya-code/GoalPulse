@@ -40,25 +40,29 @@ final class WidgetArt {
             s.portrait(column + (state.style == WidgetStyle.KANYE ? 3 : 0), w - side, side);
         }
 
-        float left = 37, max = w - side - left + (terminal ? -6 : 15);
+        boolean compact=w<495;
+        float left = compact?22:37, max = w - side - left + (terminal ? -6 : 15);
         if (doom) max-=22;
         boolean hasTitle = !state.detail.isEmpty();
         if (!done) {
             String n = String.valueOf(state.remaining);
-            float numeric = Math.min(91, fit(s,n,max*.59f,91,true));
+            float titleWidth=compact && side<187 && !terminal ? w-left*2 : max;
+            float numeric = Math.min(91, fit(s,n,titleWidth*.59f,91,true));
             s.text(n,left-2,97,numeric,true,accent);
             float x = left + s.measure(n,numeric,true) + 12;
-            float label = fit(s,"LEFT",max+left-x,39,true);
+            float label = fit(s,"LEFT",titleWidth+left-x,39,true);
             String units=doom && state.day!=null?"OPEN":"LEFT";
-            s.text(units,x,95,fit(s,units,max+left-x,label,true),true,WHITE);
+            s.text(units,x,95,fit(s,units,titleWidth+left-x,label,true),true,WHITE);
             if (hasTitle) {
-                String name = shorten(s,state.detail,max,39,true);
-                s.text(name,left,151,39,true,WHITE);
+                float size=compact?Math.max(22,fit(s,state.detail,max,34,true)):39;
+                String name = shorten(s,state.detail,max,size,true);
+                s.text(name,left,151,size,true,WHITE);
             }
             wrapped(s,state.message,left,hasTitle ? 196 : 167,max,hasTitle ? 34 : 42,hasTitle ? 2 : 3);
         } else if (doom && state.day!=null) {
             s.text(state.headline,left,95,fit(s,state.headline,max,68,true),true,accent);
-            s.text(shorten(s,state.detail,max,35,true),left,149,35,true,WHITE);
+            float size=compact?Math.max(22,fit(s,state.detail,max,34,true)):35;
+            s.text(shorten(s,state.detail,max,size,true),left,149,size,true,WHITE);
             wrapped(s,state.message,left,196,max,34,2);
         } else {
             float font = fit(s,state.headline,max,70,true);
@@ -125,7 +129,7 @@ final class WidgetArt {
                 } else lines[row]=candidate;
             }
             if(fits) break;
-            if(--size<18) {
+            if(--size<11) {
                 lines[0]=shorten(s,text,max,23,false); size=23; row=0; break;
             }
         }

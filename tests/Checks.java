@@ -164,9 +164,45 @@ public class Checks {
         eq(midnight.next,at(7,0).plusDays(1));
     }
 
+    static void checkReport() {
+        FocusDay.Choice custom=new FocusDay.Choice("  Mock   Interview  ",FocusDay.PRODUCTIVE);
+        eq(custom.name,"Mock Interview");
+        eq(custom.matches("  iNteR  "),true);
+        eq(custom.matches("DSA"),false);
+        eq(FocusDay.Choice.key(" MOCK   INTERVIEW"),FocusDay.Choice.key(custom.name));
+        List<FocusDay.Log> entries=Arrays.asList(entry(7,0),entry(8,5),
+                new FocusDay.Log(MON,9,custom,"Job switch","private note"),
+                new FocusDay.Log(MON,10,new FocusDay.Choice("Reading",0),"Job switch",""),
+                new FocusDay.Log(MON,11,custom,"Job switch",""),
+                new FocusDay.Log(MON,12,new FocusDay.Choice("Lunch",5),"Job switch",""),
+                new FocusDay.Log(MON,13,new FocusDay.Choice("Doomscrolling",6),"Job switch",""),
+                entry(23,1));
+        LocalDateTime ten=at(22,0);
+        FocusDay day=new FocusDay(ten,"Job switch",entries);
+        eq(day.top,"Mock Interview"); eq(day.productive,4); eq(day.personal,2); eq(day.wasted,1);
+        eq(day.entries[7].name,"DSA"); eq(day.entries[10].name,"Reading");
+        DayReport r=new DayReport(day,ten);
+        eq(r.percent,25); eq(r.hours.length,16); eq(r.unlogged,9);
+        eq(r.hours[0],0); eq(r.hours[5],5); eq(r.hours[6],6); eq(r.hours[15],-1);
+        eq(new DayReport(new FocusDay(at(5,0),"Other",entries),at(5,0)).percent,0);
+        String mon=MON.toString(),yesterday=MON.minusDays(1).toString();
+        eq(DayReport.firstDate(at(21,59)),MON);
+        eq(DayReport.firstDate(ten),MON.plusDays(1));
+        eq(DayReport.latestDate(at(15,10)),MON.minusDays(1));
+        eq(DayReport.due(ten,"",""),null);
+        eq(DayReport.due(at(21,59),mon,""),null);
+        eq(DayReport.due(ten,mon,""),ten);
+        eq(DayReport.due(at(22,45),mon,mon),null);
+        eq(DayReport.due(at(23,55),mon,yesterday),ten);
+        eq(DayReport.due(at(0,1).plusDays(1),mon,mon),null);
+        eq(DayReport.due(at(6,30).plusDays(1),mon,""),ten);
+        eq(DayReport.due(ten.plusDays(1),mon,mon),ten.plusDays(1));
+    }
+
     public static void main(String[] args) {
         checkFocus();
         checkRetries();
+        checkReport();
         Goal daily = Goal.sample(false), journal = Goal.sample(true);
         eq(daily.next(at(6,59), false), at(7,0));
         eq(daily.next(at(7,0), false), at(8,0));
