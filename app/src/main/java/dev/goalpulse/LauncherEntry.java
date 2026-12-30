@@ -4,10 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 
-/**
- * Keep the changeable launcher component out of the editor's task. Some Android
- * versions finish a task whose original launcher was disabled, even with DONT_KILL_APP.
- */
+/** Route both legacy launcher entries and the mood shortcut into the editor's task. */
 public final class LauncherEntry extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);

@@ -529,7 +529,7 @@ public final class PulseActivity extends Ui {
         gap(line,9);
         LinearLayout labels=col();
         flex(line,labels);
-        android.widget.CheckBox toggle=check("Match icons to mood",follow);
+        android.widget.CheckBox toggle=check("Match home icon to mood",follow);
         toggle.setOnCheckedChangeListener((button,value)->{
             db.prefs.edit().putBoolean(LauncherIcon.FOLLOW,value).apply();
             GoalWidget.refresh(this);
@@ -539,24 +539,23 @@ public final class PulseActivity extends Ui {
         TextView name=text(follow ? Voldemort.NAMES[state.mood] : "Original GoalPulse icon",13,follow?MINT:SUB,false);
         pad(name,7,2);
         add(labels,name,0);
-        if (follow && !pinned) {
-            add(panel,text("The drawer follows his mood. Use Pin mood icon to keep a spot on your home screen.",14,SUB,false),9);
-            add(panel,primary("Pin mood icon",()->{
-                if (LauncherIcon.pinned(this)) {
-                    render(true);
-                    return;
-                }
-                if (!LauncherIcon.pin(this,state.mood)) {
-                    new AlertDialog.Builder(this).setTitle("Pin from the app drawer")
-                            .setMessage("Long-press GoalPulse and drag the shortcut with Voldemort’s face onto your home screen. If your launcher hides shortcuts, you can still use the 2 × 1 widget.")
-                            .setPositiveButton("Got it",null).show();
-                }
-            }),12);
+        if (follow) {
+            add(panel,text(pinned ? "Your mood shortcut updates in place. Use Pin again only if it disappeared."
+                    : "Pin the changing portrait here. The regular app icon stays fixed in the drawer and on Home.",14,SUB,false),9);
+            // A launcher may report a shortcut as pinned after removing it from the visible grid.
+            add(panel,pinned ? secondary("Pin again",()->pinMood(state.mood))
+                    : primary("Pin mood icon",()->pinMood(state.mood)),12);
+            add(panel,text("For a borderless portrait, resize the GoalPulse widget to 1 × 1.",13,SUB,false),9);
         } else if (pinned) {
-            add(panel,text(follow ? "Your pinned icon and app drawer follow the same mood."
-                    : "Your pinned icon keeps its spot and uses the regular logo.",14,SUB,false),9);
+            add(panel,text("Your pinned icon keeps its spot and uses the regular logo.",14,SUB,false),9);
         }
-        if (follow) add(panel,text("Seeing a white ring? Resize the GoalPulse widget to 1 × 1 for a borderless portrait.",13,SUB,false),9);
+    }
+
+    private void pinMood(int mood) {
+        if (LauncherIcon.pin(this,mood)) return;
+        new AlertDialog.Builder(this).setTitle("Pin from the app drawer")
+                .setMessage("Long-press GoalPulse and drag the portrait shortcut onto your home screen. You can also resize the GoalPulse widget to 1 × 1.")
+                .setPositiveButton("Got it",null).show();
     }
 
     private void requestWidget() {
@@ -619,7 +618,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.5.2   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.5.3   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

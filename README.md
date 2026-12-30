@@ -64,15 +64,15 @@ There is one 2 × 1 widget. The artwork fills its slot, including older square p
 
 In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
 
-### Voldemort home and app drawer icons
+### Home screen icons
 
-Open **Widget → Lord Voldemort** and turn on **Match icons to mood**. This updates the drawer and the pinned home shortcut from the same live mood. If you pinned the shortcut in 2.5.1, open GoalPulse once after updating. Your existing pin gets the new artwork in place.
+**Regular app icon.** Drag GoalPulse from the drawer to Home for a fixed logo. GoalPulse preserves the launcher entry that was active when you updated, even if it used a Voldemort portrait in 2.5.2. A mood change never disables that entry. Both the drawer and this regular icon use the GoalPulse checkmark.
 
-For a new placement, tap **Pin mood icon** and accept the prompt once. A home icon dragged directly from the drawer can disappear when the drawer entry changes. The pinned shortcut keeps its own identity and opens GoalPulse directly. If your launcher hides the pin prompt, long-press GoalPulse and drag the portrait shortcut from the menu.
+**Live portrait.** Select **Widget → Lord Voldemort → Match home icon to mood**. Choose **Pin mood icon** and confirm the Home placement once. This separate shortcut opens GoalPulse and updates its picture with each mood. If your old shortcut is missing but the launcher still reports it as pinned, use **Pin again**. Keep any existing shortcut that still works. The app never requests another placement in the background.
 
-Android launchers control shortcut frames, badges and refresh timing. If yours still adds a white ring, add the GoalPulse widget and resize it to **1 × 1**. The small widget draws just a round, tappable portrait with transparent corners. Widen it to restore the usual goal card.
+**Borderless portrait.** If your launcher frames or badges shortcuts, add the GoalPulse widget and resize it to **1 × 1**. Widen it again to show the goal card.
 
-Turning off matching or choosing another style restores the regular logo in the drawer and on the shortcut. The gallery and five-minute alert previews leave both icons alone.
+Turning off matching or choosing another style restores the regular logo on the shortcut. The gallery and five-minute alert previews leave both icons alone.
 
 ### Choosing a companion
 
@@ -117,7 +117,7 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
-- Upgrade from 2.5.1 with a mood icon pinned. Check that one drawer entry and the original home shortcut show the same mood after a missed hour, check-in, style change and midnight. Launch from both locations. Repeat on a clean install. Resize a Voldemort widget down to one column and back. The twelve resources can be regenerated with `./tools/package-icons.sh` and ImageMagick.
+- Install 2.5.2, choose Lord Voldemort and place both a dragged drawer icon and the pinned mood shortcut on Home. Update in place. Verify the active launcher component stays enabled and both icons open from their original cells after a new hour, check-in, style change and midnight. Only the shortcut should change its portrait. Repeat on a fresh install. The twelve resources can be regenerated with `./tools/package-icons.sh` and ImageMagick.
 
 - Upgrade over 2.1.0 and verify existing activities. Add an activity, search for it again and check its totals after relaunch.
 - Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight, 9 AM and 10 PM the following day.

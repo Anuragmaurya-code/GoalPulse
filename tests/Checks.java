@@ -380,6 +380,16 @@ public class Checks {
         eq(target.hasAttribute("android:taskAffinity"),true);
         eq(target.getAttribute("android:taskAffinity"),"");
         eq(target.getElementsByTagName("intent-filter").getLength(),0);
+        // A dragged app icon belongs to a component, while a pinned shortcut belongs to an ID.
+        // Protect both paths even if all aliases happen to share the same drawable.
+        String launcher = new String(java.nio.file.Files.readAllBytes(
+                new java.io.File(root,"java/dev/goalpulse/LauncherIcon.java").toPath()),
+                java.nio.charset.StandardCharsets.UTF_8);
+        eq(launcher.contains("setComponentEnabledSetting"),false);
+        eq(launcher.contains("removeDynamicShortcuts"),false);
+        eq(launcher.contains("disableShortcuts"),false);
+        eq(launcher.contains("\"goalpulse.mood\""),true);
+        eq(launcher.contains("updateShortcuts("),true);
         java.util.Set<String> images=new java.util.HashSet<>();
         java.util.Map<String,org.w3c.dom.Element> names=new java.util.HashMap<>();
         for (int i=0;i<aliases.getLength();i++) {
@@ -394,7 +404,7 @@ public class Checks {
             eq(alias.getAttribute("android:enabled"),String.valueOf(i<0));
             eq(alias.getAttribute("android:exported"),"true");
             eq(alias.getAttribute("android:targetActivity"),target.getAttribute("android:name"));
-            eq(alias.getAttribute("android:icon"),"@mipmap/"+resource);
+            eq(alias.getAttribute("android:icon"),"@mipmap/launcher");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("action").item(0)).getAttribute("android:name"),"android.intent.action.MAIN");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("category").item(0)).getAttribute("android:name"),"android.intent.category.LAUNCHER");
             org.w3c.dom.Document icon=reader.parse(new java.io.File(root,"res/mipmap-anydpi-v26/"+resource+".xml"));
