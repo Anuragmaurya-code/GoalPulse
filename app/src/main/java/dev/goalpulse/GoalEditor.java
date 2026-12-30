@@ -13,7 +13,7 @@ import android.widget.TextView;
 import static dev.goalpulse.Ui.*;
 
 final class GoalEditor {
-    private final MainActivity a;
+    private final PulseActivity a;
     private final Goal goal;
     private final EditText title, prompt, interval;
     private final CheckBox enabled;
@@ -22,7 +22,7 @@ final class GoalEditor {
     private int first, last, weekdays;
     private boolean journal;
 
-    GoalEditor(MainActivity activity, Goal g, Bundle state) {
+    GoalEditor(PulseActivity activity, Goal g, Bundle state) {
         a = activity;
         goal = g;
         first = state == null ? g.first : state.getInt("first");

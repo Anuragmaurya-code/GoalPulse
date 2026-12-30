@@ -25,10 +25,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 
-public final class MainActivity extends Ui {
+public final class PulseActivity extends Ui {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE, d MMM yyyy", Locale.ENGLISH);
     private static final String[] TABS = {"Today", "Journal", "Widget", "Settings"};
-    private static WeakReference<MainActivity> visible = new WeakReference<>(null);
+    private static WeakReference<PulseActivity> visible = new WeakReference<>(null);
     Store db;
     int tab, pageSize = 40;
     private int featuredId;
@@ -38,9 +38,9 @@ public final class MainActivity extends Ui {
     private boolean showSeparate;
     private final Runnable hourChange=new Runnable(){
         @Override public void run() {
-            if (visible.get()!=MainActivity.this) return;
-            Reminders.sync(MainActivity.this);
-            ReportWallpaper.check(MainActivity.this,null);
+            if (visible.get()!=PulseActivity.this) return;
+            Reminders.sync(PulseActivity.this);
+            ReportWallpaper.check(PulseActivity.this,null);
             refreshIfVisible();
             watchClock();
         }
@@ -155,7 +155,7 @@ public final class MainActivity extends Ui {
     static boolean inFront() { return visible.get()!=null; }
 
     static void refreshIfVisible() {
-        MainActivity a = visible.get();
+        PulseActivity a = visible.get();
         if (a != null && a.editor == null) a.render(true);
     }
     void navigate(int dest) {
@@ -494,6 +494,7 @@ public final class MainActivity extends Ui {
             default: info="Doom reacts to your check-ins. A missed hour is different from an hour you mark as wasted.";
         }
         add(body,text(info,14,SUB,false),13);
+        if (state.style==WidgetStyle.VOLDEMORT) iconChoice(state);
         if (state.style.hasGallery()) add(body,link("Explore 12 moods",focus::gallery),3);
         if (!placed) {
             add(body,primary("Add to home screen",this::requestWidget),15);
@@ -514,6 +515,30 @@ public final class MainActivity extends Ui {
                 : "You can also long-press the home screen and choose Widgets → GoalPulse.";
         add(body,text(help,14,SUB,false),8);
         add(body,text(db.focus()?"The count includes this hour and any earlier gaps. Tap to open Today.":"Tap the widget to open Today.",14,SUB,false),12);
+    }
+
+    private void iconChoice(WidgetState state) {
+        boolean follow=db.prefs.getBoolean(LauncherIcon.FOLLOW,true);
+        LinearLayout line=row();
+        line.setBackground(shape(PANEL,0,13));
+        pad(line,12,8);
+        ImageView icon=new ImageView(this);
+        icon.setImageResource(LauncherIcon.preview(follow ? state.mood : -1));
+        put(line,icon,dp(48),dp(48),0,0);
+        gap(line,9);
+        LinearLayout labels=col();
+        flex(line,labels);
+        android.widget.CheckBox toggle=check("Match app icon to mood",follow);
+        toggle.setOnCheckedChangeListener((button,value)->{
+            db.prefs.edit().putBoolean(LauncherIcon.FOLLOW,value).apply();
+            GoalWidget.refresh(this);
+            render(true);
+        });
+        add(labels,toggle,0);
+        TextView name=text(follow ? Voldemort.NAMES[state.mood] : "Original GoalPulse icon",13,follow?MINT:SUB,false);
+        pad(name,7,2);
+        add(labels,name,0);
+        add(body,line,12);
     }
 
     private void requestWidget() {
@@ -576,7 +601,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.4.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.5.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

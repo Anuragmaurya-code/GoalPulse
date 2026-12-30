@@ -358,7 +358,54 @@ public class Checks {
         eq(new FocusDay(at(17,1).plusDays(1),"Goal",saved).needsFloat(checked),true);
     }
 
-    public static void main(String[] args) {
+    static void checkLauncher() throws Exception {
+        for (WidgetStyle style:WidgetStyle.values()) {
+            eq(style.matchesLauncher(true),style==WidgetStyle.VOLDEMORT);
+            eq(style.matchesLauncher(false),false);
+        }
+        java.io.File root=new java.io.File("app/src/main");
+        javax.xml.parsers.DocumentBuilder reader=javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder();
+        org.w3c.dom.Document doc=reader.parse(new java.io.File(root,"AndroidManifest.xml"));
+        org.w3c.dom.NodeList aliases=doc.getElementsByTagName("activity-alias");
+        eq(aliases.getLength(),1+Voldemort.NAMES.length);
+        eq(doc.getElementsByTagName("activity").getLength(),2);
+        org.w3c.dom.Element ui=(org.w3c.dom.Element)doc.getElementsByTagName("activity").item(0);
+        eq(ui.getAttribute("android:name"),"dev.goalpulse.PulseActivity");
+        eq(ui.getElementsByTagName("intent-filter").getLength(),0);
+        org.w3c.dom.Element target=(org.w3c.dom.Element)doc.getElementsByTagName("activity").item(1);
+        eq(target.getAttribute("android:name"),"dev.goalpulse.LauncherEntry");
+        eq(target.hasAttribute("android:taskAffinity"),true);
+        eq(target.getAttribute("android:taskAffinity"),"");
+        eq(target.getElementsByTagName("intent-filter").getLength(),0);
+        java.util.Set<String> images=new java.util.HashSet<>();
+        java.util.Map<String,org.w3c.dom.Element> names=new java.util.HashMap<>();
+        for (int i=0;i<aliases.getLength();i++) {
+            org.w3c.dom.Element alias=(org.w3c.dom.Element)aliases.item(i);
+            names.put(alias.getAttribute("android:name"),alias);
+        }
+        for (int i=-1;i<Voldemort.NAMES.length;i++) {
+            String name=i<0?"MainActivity":"VoldemortIcon"+i;
+            String resource=i<0?"launcher":"voldemort_"+i;
+            org.w3c.dom.Element alias=names.get("dev.goalpulse."+name);
+            eq(alias!=null,true);
+            eq(alias.getAttribute("android:enabled"),String.valueOf(i<0));
+            eq(alias.getAttribute("android:exported"),"true");
+            eq(alias.getAttribute("android:targetActivity"),target.getAttribute("android:name"));
+            eq(alias.getAttribute("android:icon"),"@mipmap/"+resource);
+            eq(((org.w3c.dom.Element)alias.getElementsByTagName("action").item(0)).getAttribute("android:name"),"android.intent.action.MAIN");
+            eq(((org.w3c.dom.Element)alias.getElementsByTagName("category").item(0)).getAttribute("android:name"),"android.intent.category.LAUNCHER");
+            org.w3c.dom.Document icon=reader.parse(new java.io.File(root,"res/mipmap-anydpi-v26/"+resource+".xml"));
+            eq(icon.getDocumentElement().getTagName(),"adaptive-icon");
+            if (i<0) continue;
+            eq(((org.w3c.dom.Element)icon.getElementsByTagName("inset").item(0)).getAttribute("android:drawable"),"@drawable/launcher_"+resource);
+            byte[] pixels=java.nio.file.Files.readAllBytes(new java.io.File(root,"res/drawable-nodpi/launcher_"+resource+".webp").toPath());
+            eq(pixels.length>0,true);
+            eq(images.add(java.util.Base64.getEncoder().encodeToString(pixels)),true);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        checkLauncher();
         checkFloating();
         checkFocus();
         checkRetries();

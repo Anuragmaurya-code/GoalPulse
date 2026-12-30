@@ -62,23 +62,32 @@ public final class GoalWidget extends AppWidgetProvider {
     }
 
     private static void publish(Context c) {
+        Store db = Store.get(c);
+        boolean follow = db.started() && style(db).matchesLauncher(db.prefs.getBoolean(LauncherIcon.FOLLOW, true));
+        if (!follow) LauncherIcon.sync(c, -1);
+        AlarmManager alarms = c.getSystemService(AlarmManager.class);
         AppWidgetManager manager = AppWidgetManager.getInstance(c);
         int[] ids = manager.getAppWidgetIds(new ComponentName(c, GoalWidget.class));
-        if (ids.length == 0) return;
+        if (ids.length == 0 && !follow) {
+            alarms.cancel(timer(c));
+            return;
+        }
         LocalDateTime now = LocalDateTime.now();
-        Store db = Store.get(c);
         List<Goal> goals = db.goals();
         WidgetState state = snapshot(db, goals, now);
+        // The selected style also controls the launcher without a pinned 2 × 1 widget.
+        if (follow) LauncherIcon.sync(c, state.mood);
         // Cosmetic refreshes never wake the phone or require precise-alarm permission.
-        AlarmManager alarms = c.getSystemService(AlarmManager.class);
         boolean hasSchedule = db.focus() && db.started();
         for (Goal g : goals) if (g.enabled) { hasSchedule = true; break; }
-        if (hasSchedule) {
+        // Hourly focus already refreshes its icon with each check-in alarm.
+        if (hasSchedule && (ids.length > 0 || !db.focus())) {
             long time = state.nextVisualUpdate(now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
             alarms.set(AlarmManager.RTC, time, timer(c));
         } else alarms.cancel(timer(c));
+        if (ids.length == 0) return;
 
-        Intent open = new Intent(c, MainActivity.class).setAction(OPEN)
+        Intent open = new Intent(c, PulseActivity.class).setAction(OPEN)
                 .putExtra("featured", state.featured)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent click = PendingIntent.getActivity(c, 0, open,
@@ -99,18 +108,18 @@ public final class GoalWidget extends AppWidgetProvider {
     @Override public void onReceive(Context context, Intent intent) {
         if (ROTATE.equals(intent.getAction())) {
             refresh(context);
-            MainActivity.refreshIfVisible();
+            PulseActivity.refreshIfVisible();
         } else super.onReceive(context, intent);
     }
     @Override public void onUpdate(Context c, AppWidgetManager manager, int[] ids) {
         refresh(c);
-        MainActivity.refreshIfVisible();
+        PulseActivity.refreshIfVisible();
     }
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager manager, int id, Bundle options) {
         refresh(c);
     }
     @Override public void onDisabled(Context c) {
-        c.getSystemService(AlarmManager.class).cancel(timer(c));
-        MainActivity.refreshIfVisible();
+        refresh(c);
+        PulseActivity.refreshIfVisible();
     }
 }

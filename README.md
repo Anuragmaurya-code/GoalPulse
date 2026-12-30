@@ -64,6 +64,14 @@ There is one 2 × 1 widget. The artwork fills its slot, including older square p
 
 In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
 
+### Voldemort launcher icon
+
+Select **Widget → Lord Voldemort**. **Match app icon to mood** is on by default. It uses the same one of 12 portraits as the live widget, including when no widget is placed. The preview beside the switch shows the current icon and mood. Hourly changes, saved check-ins and separate goals all use the same widget state. Exploring the gallery and receiving a five-minute follow-up leave the live mood alone.
+
+Turn off the switch to keep Voldemort and the regular GoalPulse icon. Selecting another widget style also restores the regular icon. The switch remembers your choice. This feature needs no extra permissions or network access.
+
+The app drawer and home screen use Android launcher aliases. The launcher controls refresh timing, masking and themed icons. If a pinned app shortcut disappears after a change, drag GoalPulse back from the app drawer. Android Settings can still show the regular logo.
+
 ### Choosing a companion
 
 Choose **Widget → Lord Voldemort** to change the widget, Today, the hourly notifications, five-minute follow-ups and quiet progress card. You can do this without placing a widget. **Explore 12 moods** previews each illustration and a sample line. **Settings → Test now** cycles through notification examples without changing your log. Select Doctor Doom to switch back. The three other widget styles keep Doom for hourly reminders.
@@ -106,6 +114,8 @@ The checks exercise daily and interval resets, timing boundaries, late wake-ups,
 For layout regression checks, run `./tools/render-preview.sh` with ImageMagick installed. It checks all five styles at thirteen widths, including hidden titles, long names and three-digit counts. The desktop renders are written to `app/build/checks`. Android fonts and launcher spacing can differ.
 
 ### Device checks
+
+- With Voldemort selected, compare the launcher icon and Widget tab preview before and after a check-in. Try a missed hour, a productive hour and midnight. Open the app from its icon, a notification and the widget. Check that the icon switch and the other four styles restore one regular launcher entry. The bundled launcher resources can be regenerated from the portrait sheet with `./tools/package-icons.sh` and ImageMagick.
 
 - Upgrade over 2.1.0 and verify existing activities. Add an activity, search for it again and check its totals after relaunch.
 - Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight, 9 AM and 10 PM the following day.

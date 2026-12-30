@@ -21,7 +21,7 @@ import static dev.goalpulse.Ui.*;
 
 /** Today's hourly timeline and the one editor used by reminder, current and catch-up actions. */
 final class FocusUi {
-    private final MainActivity a;
+    private final PulseActivity a;
     private final Store db;
     private static final DateTimeFormatter DAY=DateTimeFormatter.ofPattern("EEE, d MMM yyyy",Locale.ENGLISH);
     private static final int BLUE=0xff9bc8ff;
@@ -32,7 +32,7 @@ final class FocusUi {
     private int editHour;
     private ActivityPicker picker;
 
-    FocusUi(MainActivity activity) { a=activity; db=a.db; }
+    FocusUi(PulseActivity activity) { a=activity; db=a.db; }
     private int color(int index) {
         return index==FocusDay.WASTED?AMBER:index==FocusDay.PERSONAL?BLUE:MINT;
     }

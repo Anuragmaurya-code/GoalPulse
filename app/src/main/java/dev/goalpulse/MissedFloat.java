@@ -67,7 +67,7 @@ final class MissedFloat {
     }
 
     // Dock in GoalPulse so the floating window never covers the activity picker or Save button.
-    static void dock(MainActivity a,FocusUi focus) {
+    static void dock(PulseActivity a,FocusUi focus) {
         FocusDay day=target(a);
         if (day==null) return;
         TextView strip=a.button(day.missed+" missed   ·   Log "+FocusDay.time(day.hour)+"   ›",
@@ -84,7 +84,7 @@ final class MissedFloat {
             Store db=Store.get(app);
             if (db.started() && db.focus() && db.prefs.getBoolean(ENABLED,true)) return;
         }
-        if (day==null || MainActivity.inFront()) {
+        if (day==null || PulseActivity.inFront()) {
             listen(app,false);
             remove();
             return;
@@ -261,7 +261,7 @@ final class MissedFloat {
         }
     }
 
-    static void settings(MainActivity a) {
+    static void settings(PulseActivity a) {
         LinearLayout card=a.card(12);
         a.add(card,a.label("FLOATING REMINDER",MINT),0);
         boolean access=Settings.canDrawOverlays(a);

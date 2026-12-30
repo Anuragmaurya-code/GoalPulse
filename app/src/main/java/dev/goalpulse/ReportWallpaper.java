@@ -108,7 +108,7 @@ final class ReportWallpaper {
                     }
                     e.apply();
                     if (manual) Toast.makeText(app,success?"Lock screen updated":status,Toast.LENGTH_LONG).show();
-                    MainActivity.refreshIfVisible();
+                    PulseActivity.refreshIfVisible();
                 } finally {
                     busy=false;
                     if (pending!=null) pending.finish();
@@ -117,7 +117,7 @@ final class ReportWallpaper {
         });
     }
 
-    static void settings(MainActivity a) {
+    static void settings(PulseActivity a) {
         SharedPreferences prefs=a.db.prefs;
         LinearLayout card=a.card(12);
         a.add(card,a.label("LOCK SCREEN",MINT),0);
@@ -139,7 +139,7 @@ final class ReportWallpaper {
         if (!status.isEmpty()) a.add(card,a.text(status,13,SUB,false),8);
     }
 
-    private static void preview(MainActivity a) {
+    private static void preview(PulseActivity a) {
         LocalDateTime now=LocalDateTime.now();
         DayReport report=new DayReport(a.db.focusDay(now),now);
         Point screen=dimensions(a);

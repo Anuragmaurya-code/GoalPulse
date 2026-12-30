@@ -14,6 +14,6 @@ public final class ReminderReceiver extends BroadcastReceiver {
         Reminders.action(context, intent);
         Reminders.sync(context);
         ReportWallpaper.check(context,this);
-        MainActivity.refreshIfVisible();
+        PulseActivity.refreshIfVisible();
     }
 }

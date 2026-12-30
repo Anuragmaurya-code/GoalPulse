@@ -45,6 +45,8 @@ enum WidgetStyle {
 
     boolean hasGallery() { return this==DOOM || this==VOLDEMORT; }
 
+    boolean matchesLauncher(boolean enabled) { return enabled && this==VOLDEMORT; }
+
     String message(int slot) {
         if (slot >= WidgetState.CALM) return "";
         String text = messages[slot];

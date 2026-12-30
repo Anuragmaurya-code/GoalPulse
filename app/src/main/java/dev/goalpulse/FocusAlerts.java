@@ -26,7 +26,7 @@ final class FocusAlerts {
     }
 
     static Intent entry(Context c,FocusDay d,int hour,boolean missed) {
-        return new Intent(c,MainActivity.class).setAction(OPEN)
+        return new Intent(c,PulseActivity.class).setAction(OPEN)
                 .setData(Uri.parse("goalpulse://hour/"+d.date+"/"+hour+"/"+missed))
                 .putExtra("day",d.date.toString()).putExtra("hour",hour).putExtra("missed",missed)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -128,7 +128,7 @@ final class FocusAlerts {
         int mood=db.prefs.getInt(key,3);
         db.prefs.edit().putInt(key,(mood+1)%companion.names.length).apply();
         PendingIntent tap=db.focus()?open(c,day,-1,false):PendingIntent.getActivity(c,0,
-                new Intent(c,MainActivity.class),PendingIntent.FLAG_IMMUTABLE);
+                new Intent(c,PulseActivity.class),PendingIntent.FLAG_IMMUTABLE);
         String title=db.focus()?day.goal:companion.title;
         send(c.getSystemService(NotificationManager.class),-1,
                 card(c,Reminders.CHANNEL,tap,180000L,companion,mood)

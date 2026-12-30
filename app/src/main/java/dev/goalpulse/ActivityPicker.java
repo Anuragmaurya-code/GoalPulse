@@ -20,7 +20,7 @@ import dev.goalpulse.FocusDay.Choice;
 
 /** Search and the note stay in place while just the activity rows scroll. */
 final class ActivityPicker extends BaseAdapter {
-    private final MainActivity a;
+    private final PulseActivity a;
     private final List<Choice> catalog;
     private final List<Choice> visible=new ArrayList<>();
     private final EditText search;
@@ -29,7 +29,7 @@ final class ActivityPicker extends BaseAdapter {
     private String newName;
     Choice selected;
 
-    ActivityPicker(MainActivity activity, LinearLayout box, Runnable changed) {
+    ActivityPicker(PulseActivity activity, LinearLayout box, Runnable changed) {
         a=activity;
         this.changed=changed;
         catalog=a.db.activities();

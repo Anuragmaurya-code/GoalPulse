@@ -137,7 +137,7 @@ final class Reminders {
     private static void post(Context c, Goal g, LocalDateTime now) {
         String key = g.key(now);
         PendingIntent open = PendingIntent.getActivity(c, g.id,
-                intent(c, MainActivity.class, OPEN, g, key)
+                intent(c, PulseActivity.class, OPEN, g, key)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), IMMUTABLE);
         Notification.Builder b = base(c, g.title, g.prompt, open);
         // Keep each custom goal's exact title, question and inline actions.
@@ -221,7 +221,7 @@ final class Reminders {
             FocusAlerts.test(c,db);
             return;
         }
-        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), IMMUTABLE);
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, PulseActivity.class), IMMUTABLE);
         try {
             c.getSystemService(NotificationManager.class).notify(-1, base(c, "GoalPulse",
                     "Your test reminder arrived. Your goals are unchanged.", open).setTimeoutAfter(300000).build());
