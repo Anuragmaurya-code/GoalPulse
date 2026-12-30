@@ -391,7 +391,7 @@ public class Checks {
             eq(alias.getAttribute("android:enabled"),String.valueOf(i<0));
             eq(alias.getAttribute("android:exported"),"true");
             eq(alias.getAttribute("android:targetActivity"),target.getAttribute("android:name"));
-            eq(alias.getAttribute("android:icon"),"@mipmap/"+resource);
+            eq(alias.getAttribute("android:icon"),"@mipmap/launcher");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("action").item(0)).getAttribute("android:name"),"android.intent.action.MAIN");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("category").item(0)).getAttribute("android:name"),"android.intent.category.LAUNCHER");
             org.w3c.dom.Document icon=reader.parse(new java.io.File(root,"res/mipmap-anydpi-v26/"+resource+".xml"));

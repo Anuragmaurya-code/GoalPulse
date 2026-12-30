@@ -497,7 +497,7 @@ public final class PulseActivity extends Ui {
         if (state.style==WidgetStyle.VOLDEMORT) iconChoice(state);
         if (state.style.hasGallery()) add(body,link("Explore 12 moods",focus::gallery),3);
         if (!placed) {
-            add(body,primary("Add to home screen",this::requestWidget),15);
+            add(body,primary("Add 2 × 1 widget",this::requestWidget),15);
         } else {
             add(body,primary("Open Today",()->openFeatured(state.featured)),15);
         }
@@ -519,16 +519,17 @@ public final class PulseActivity extends Ui {
 
     private void iconChoice(WidgetState state) {
         boolean follow=db.prefs.getBoolean(LauncherIcon.FOLLOW,true);
+        boolean pinned=LauncherIcon.pinned(this);
+        LinearLayout panel=card(12);
         LinearLayout line=row();
-        line.setBackground(shape(PANEL,0,13));
-        pad(line,12,8);
+        add(panel,line,0);
         ImageView icon=new ImageView(this);
         icon.setImageResource(LauncherIcon.preview(follow ? state.mood : -1));
         put(line,icon,dp(48),dp(48),0,0);
         gap(line,9);
         LinearLayout labels=col();
         flex(line,labels);
-        android.widget.CheckBox toggle=check("Match app icon to mood",follow);
+        android.widget.CheckBox toggle=check("Match home icon to mood",follow);
         toggle.setOnCheckedChangeListener((button,value)->{
             db.prefs.edit().putBoolean(LauncherIcon.FOLLOW,value).apply();
             GoalWidget.refresh(this);
@@ -538,7 +539,23 @@ public final class PulseActivity extends Ui {
         TextView name=text(follow ? Voldemort.NAMES[state.mood] : "Original GoalPulse icon",13,follow?MINT:SUB,false);
         pad(name,7,2);
         add(labels,name,0);
-        add(body,line,12);
+        if (follow && !pinned) {
+            add(panel,text("Pin once to keep the changing face in one spot. The app drawer keeps the regular logo.",14,SUB,false),9);
+            add(panel,primary("Pin mood icon",()->{
+                if (LauncherIcon.pinned(this)) {
+                    render(true);
+                    return;
+                }
+                if (!LauncherIcon.pin(this,state.mood)) {
+                    new AlertDialog.Builder(this).setTitle("Pin from the app drawer")
+                            .setMessage("Long-press GoalPulse and drag the shortcut with Voldemort’s face onto your home screen. If your launcher hides shortcuts, you can still use the 2 × 1 widget.")
+                            .setPositiveButton("Got it",null).show();
+                }
+            }),12);
+        } else if (pinned) {
+            add(panel,text(follow ? "Mood icon pinned. It changes here and on your home screen."
+                    : "Your pinned icon keeps its spot and uses the regular logo.",14,SUB,false),9);
+        }
     }
 
     private void requestWidget() {
@@ -601,7 +618,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.5.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.5.1   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

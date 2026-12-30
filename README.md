@@ -9,7 +9,7 @@ An offline Android app for answering one question each hour. **How did you spend
 1. Install the [signed APK from the latest release](https://github.com/Anuragmaurya-code/GoalPulse/releases/latest). On a first install choose **Start hourly check-ins**.
 2. Allow notifications. For precise timing, open **Settings → Alarms & reminders** and allow GoalPulse. The app uses approximate alarms if that access is unavailable.
 3. Tap **Test now** or **Test in 1 min** in Settings. For a pop-up on an unlocked phone, enable floating notifications for the **Goal reminders** channel. Device settings, notification permissions and Do Not Disturb can affect delivery.
-4. Open **Widget → Add to home screen**, or long-press the launcher and select **Widgets → GoalPulse**.
+4. Open **Widget → Add 2 × 1 widget**, or long-press the launcher and select **Widgets → GoalPulse**.
 
 ## Hourly focus
 
@@ -64,13 +64,13 @@ There is one 2 × 1 widget. The artwork fills its slot, including older square p
 
 In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
 
-### Voldemort launcher icon
+### Voldemort home screen icon
 
-Select **Widget → Lord Voldemort**. **Match app icon to mood** is on by default. It uses the same one of 12 portraits as the live widget, including when no widget is placed. The preview beside the switch shows the current icon and mood. Hourly changes, saved check-ins and separate goals all use the same widget state. Exploring the gallery and receiving a five-minute follow-up leave the live mood alone.
+Open **Widget → Lord Voldemort**, turn on **Match home icon to mood**, then tap **Pin mood icon** and accept the launcher prompt once. The icon opens GoalPulse and shows the same live portrait as the widget. You can use it without the 2 × 1 widget. If the prompt is unavailable, long-press GoalPulse in the app drawer and drag the shortcut with the portrait onto Home.
 
-Turn off the switch to keep Voldemort and the regular GoalPulse icon. Selecting another widget style also restores the regular icon. The switch remembers your choice. This feature needs no extra permissions or network access.
+The regular app icon stays fixed. The mood shortcut updates in place as check-ins change. Turning off matching or choosing another style returns the pinned shortcut to the regular logo. The gallery and five-minute alert portraits leave the shortcut alone. Android controls shortcut badges and how quickly the picture refreshes.
 
-The app drawer and home screen use Android launcher aliases. The launcher controls refresh timing, masking and themed icons. If a pinned app shortcut disappears after a change, drag GoalPulse back from the app drawer. Android Settings can still show the regular logo.
+**Upgrading from 2.5.0** keeps the launcher entry that your phone already knows. Earlier builds changed the entry when the face changed, which could remove a home screen placement on some phones. If your launcher already removed the icon, open GoalPulse from the app drawer and use **Pin mood icon**. The app never pins an icon automatically.
 
 ### Choosing a companion
 
@@ -115,7 +115,7 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
-- With Voldemort selected, compare the launcher icon and Widget tab preview before and after a check-in. Try a missed hour, a productive hour and midnight. Open the app from its icon, a notification and the widget. Check that the icon switch and the other four styles restore one regular launcher entry. The bundled launcher resources can be regenerated from the portrait sheet with `./tools/package-icons.sh` and ImageMagick.
+- Upgrade from 2.5.0 with a Voldemort face active. Verify that the launcher component stays the same after the upgrade, a check-in, a missed hour, midnight and style changes. Use **Pin mood icon** once. Check the portrait and tap the shortcut at its original coordinates after each change. Repeat on a clean install. The twelve resources can be regenerated with `./tools/package-icons.sh` and ImageMagick.
 
 - Upgrade over 2.1.0 and verify existing activities. Add an activity, search for it again and check its totals after relaunch.
 - Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight, 9 AM and 10 PM the following day.

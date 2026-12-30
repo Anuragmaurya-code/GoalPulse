@@ -75,7 +75,7 @@ public final class GoalWidget extends AppWidgetProvider {
         LocalDateTime now = LocalDateTime.now();
         List<Goal> goals = db.goals();
         WidgetState state = snapshot(db, goals, now);
-        // The selected style also controls the launcher without a pinned 2 × 1 widget.
+        // The selected style also controls the mood shortcut without a pinned 2 × 1 widget.
         if (follow) LauncherIcon.sync(c, state.mood);
         // Cosmetic refreshes never wake the phone or require precise-alarm permission.
         boolean hasSchedule = db.focus() && db.started();
@@ -106,7 +106,7 @@ public final class GoalWidget extends AppWidgetProvider {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
-        if (ROTATE.equals(intent.getAction())) {
+        if (ROTATE.equals(intent.getAction()) || LauncherIcon.PINNED.equals(intent.getAction())) {
             refresh(context);
             PulseActivity.refreshIfVisible();
         } else super.onReceive(context, intent);

@@ -14,7 +14,7 @@ mkdir "$work"/{java,classes,dex}
 sed 's/<manifest /<manifest package="dev.goalpulse" /' "$main/AndroidManifest.xml" > "$work/AndroidManifest.xml"
 "$bt/aapt2" compile --dir "$main/res" -o "$work/resources.zip"
 "$bt/aapt2" link -I "$android" --min-sdk-version 26 --target-sdk-version 35 \
-    --version-code 9 --version-name 2.5.0 --manifest "$work/AndroidManifest.xml" \
+    --version-code 10 --version-name 2.5.1 --manifest "$work/AndroidManifest.xml" \
     --java "$work/java" -o "$work/app.apk" "$work/resources.zip"
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$bt/core-lambda-stubs.jar:$android" -d "$work/classes" \
     "$main"/java/dev/goalpulse/*.java "$work"/java/dev/goalpulse/R.java
