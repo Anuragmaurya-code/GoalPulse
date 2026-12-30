@@ -57,6 +57,16 @@ final class WidgetCanvas implements WidgetArt.Surface {
         return new Rect(x,y,x+Voldemort.SIZE,y+Voldemort.SIZE);
     }
 
+    static Bitmap roundPortrait(Context context, int mood) {
+        Bitmap tile = portrait(context, Companion.VOLDEMORT, mood);
+        int n = tile.getWidth();
+        Bitmap face = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
+        brush.setShader(new android.graphics.BitmapShader(tile, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        new Canvas(face).drawCircle(n / 2f, n / 2f, n / 2f, brush);
+        return face;
+    }
+
     static Bitmap portrait(Context context,Companion companion,int mood) {
         if (companion==Companion.VOLDEMORT) {
             Rect r=wizardBounds(mood);

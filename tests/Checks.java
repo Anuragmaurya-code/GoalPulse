@@ -362,6 +362,9 @@ public class Checks {
         for (WidgetStyle style:WidgetStyle.values()) {
             eq(style.matchesLauncher(true),style==WidgetStyle.VOLDEMORT);
             eq(style.matchesLauncher(false),false);
+            eq(style.portraitOnly(64),style==WidgetStyle.VOLDEMORT);
+            eq(style.portraitOnly(0),false);
+            eq(style.portraitOnly(110),false);
         }
         java.io.File root=new java.io.File("app/src/main");
         javax.xml.parsers.DocumentBuilder reader=javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder();
@@ -391,7 +394,7 @@ public class Checks {
             eq(alias.getAttribute("android:enabled"),String.valueOf(i<0));
             eq(alias.getAttribute("android:exported"),"true");
             eq(alias.getAttribute("android:targetActivity"),target.getAttribute("android:name"));
-            eq(alias.getAttribute("android:icon"),"@mipmap/launcher");
+            eq(alias.getAttribute("android:icon"),"@mipmap/"+resource);
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("action").item(0)).getAttribute("android:name"),"android.intent.action.MAIN");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("category").item(0)).getAttribute("android:name"),"android.intent.category.LAUNCHER");
             org.w3c.dom.Document icon=reader.parse(new java.io.File(root,"res/mipmap-anydpi-v26/"+resource+".xml"));

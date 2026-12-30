@@ -47,6 +47,11 @@ enum WidgetStyle {
 
     boolean matchesLauncher(boolean enabled) { return enabled && this==VOLDEMORT; }
 
+    // Some launchers frame even an adaptive shortcut. A one-cell widget skips that frame.
+    boolean portraitOnly(int widthDp) {
+        return this == VOLDEMORT && widthDp > 0 && widthDp < 90;
+    }
+
     String message(int slot) {
         if (slot >= WidgetState.CALM) return "";
         String text = messages[slot];

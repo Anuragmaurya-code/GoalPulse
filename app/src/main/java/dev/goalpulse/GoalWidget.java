@@ -97,8 +97,10 @@ public final class GoalWidget extends AppWidgetProvider {
             int width = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
             int height = size.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
             float ratio = width <= 0 || height <= 0 ? 2f : width / (float)height;
-            RemoteViews views = new RemoteViews(c.getPackageName(), R.layout.widget);
-            views.setImageViewBitmap(R.id.face, WidgetCanvas.render(c, state, ratio));
+            boolean compact = state.style.portraitOnly(width);
+            RemoteViews views = new RemoteViews(c.getPackageName(), compact ? R.layout.portrait : R.layout.widget);
+            views.setImageViewBitmap(R.id.face, compact ? WidgetCanvas.roundPortrait(c, state.mood)
+                    : WidgetCanvas.render(c, state, ratio));
             views.setContentDescription(R.id.face, state.description());
             views.setOnClickPendingIntent(R.id.face, click);
             manager.updateAppWidget(id, views);
