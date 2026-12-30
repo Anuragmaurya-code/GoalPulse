@@ -42,13 +42,23 @@ Open **Settings → Floating reminder → Allow display over other apps**. Choos
 - Saving the current hour or filling any blank hour clears the floating reminder for this hour. The next hour checks the count again. Five-minute alerts for the current hour still follow their own setting. Midnight clears the count.
 - This feature uses Android's optional **Display over other apps** access. The small window handles touches only on the reminder. It never reads the underlying screen. It hides on lock and may be hidden by Android or by protected apps. The ordinary notification remains available without overlay access. Battery management or stopping the app can interrupt the overlay. The next alarm or launch checks again.
 
+## Daily journal
+
+At 10 PM local time, an ongoing notification opens the evening check-in. Write what you completed today and set one goal for tomorrow. Both fields need text. You can also finish early from **Today → Evening check-in**. Logging an hour or opening the notification leaves the review pending.
+
+- **Today → Set goal** or **Edit goal** lets you change the current day without renaming your main goal. The daily goal appears when logging an hour.
+- **Journal → Daily** groups plans and results by date and lets you edit them later. An unfinished evening still refers to its original date after midnight. If several evenings are pending, the latest appears first.
+- Android 14 and newer may allow swiping an ongoing notification while unlocked. The app schedules a quiet return after about a minute. Battery limits or denied access can delay or block delivery. The evening check-in is independent of five-minute hourly reminders.
+
 ## Lock screen report
 
-In **Settings → Preview & test wallpaper**, preview today's progress without changing anything. **Apply now** replaces your lock screen once. Enable **10 PM report + 9 AM refresh** for automatic updates in hourly focus. Existing daily wallpaper users get both times automatically. This is off by default. Only the lock screen is targeted. The report displays your goal, date, totals and a timeline. Anyone with the phone can see those details. Notes and activity names stay off the wallpaper.
+Enable **Settings → 10 PM report + 9 AM refresh** for automatic updates. Existing enabled installations keep this preference. **Preview & test wallpaper → Apply now** lets you test the lock screen without changing the schedule. The home wallpaper stays untouched.
 
-At 10 PM local time, GoalPulse captures the 16 elapsed check-ins from 6–7 AM through 9–10 PM. Four productive hours out of 16 show as 25%. Blank hours are unlogged, including the 10 PM entry if you have yet to save it. At 9 AM the following day, the same dated report is applied again. Local changes to the goal or log leave the saved snapshot intact. Applying a corrected preview after 10 PM updates the copy used at 9 AM. A daytime preview leaves the next scheduled update intact. The 11 PM notification still covers the full day.
+- At **10 PM**, the report shows today's plan and results alongside tomorrow's goal.
+- At **midnight**, the labels switch to yesterday and today. The report includes late check-ins through 11 PM.
+- At **9 AM**, GoalPulse rebuilds the wallpaper from the latest entries. Saving a relevant edit also refreshes it. When a wake-up is late, only the current report is applied.
 
-If the phone is off or asleep, the next wake or app launch can catch up the latest due report. On an upgrade with no saved snapshot, the first refresh reconstructs the prior 10 PM report from local logs. Android or a managed device can restrict wallpaper changes. Turning off automatic updates leaves the current wallpaper in place. To restore an earlier image, select it in your phone's wallpaper settings.
+Daily text, your main goal and hourly totals can be seen by anyone holding your phone. Hourly notes and individual activity names stay private. Longer entries are shortened only on the wallpaper. Separate goals mode shows the dated journal without hourly metrics. Turning updates off leaves the last image in place until you change it.
 
 ## Widget
 
@@ -64,15 +74,9 @@ There is one 2 × 1 widget. The artwork fills its slot, including older square p
 
 In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
 
-### Home screen icons
+### App icon
 
-**Regular app icon.** Drag GoalPulse from the drawer to Home for a fixed logo. GoalPulse preserves the launcher entry that was active when you updated, even if it used a Voldemort portrait in 2.5.2. A mood change never disables that entry. Both the drawer and this regular icon use the GoalPulse checkmark.
-
-**Live portrait.** Select **Widget → Lord Voldemort → Match home icon to mood**. Choose **Pin mood icon** and confirm the Home placement once. This separate shortcut opens GoalPulse and updates its picture with each mood. If your old shortcut is missing but the launcher still reports it as pinned, use **Pin again**. Keep any existing shortcut that still works. The app never requests another placement in the background.
-
-**Borderless portrait.** If your launcher frames or badges shortcuts, add the GoalPulse widget and resize it to **1 × 1**. Widen it again to show the goal card.
-
-Turning off matching or choosing another style restores the regular logo on the shortcut. The gallery and five-minute alert previews leave both icons alone.
+The launcher uses the fixed GoalPulse logo. Earlier launcher entries remain available for existing installations. There is no icon switching or mood shortcut setup. For a live portrait, select Lord Voldemort and resize the GoalPulse widget to **1 × 1**. Widen it to show the progress card.
 
 ### Choosing a companion
 
@@ -117,7 +121,8 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
-- Install 2.5.2, choose Lord Voldemort and place both a dragged drawer icon and the pinned mood shortcut on Home. Update in place. Verify the active launcher component stays enabled and both icons open from their original cells after a new hour, check-in, style change and midnight. Only the shortcut should change its portrait. Repeat on a fresh install. The twelve resources can be regenerated with `./tools/package-icons.sh` and ImageMagick.
+- Update from 2.5.3 with a pinned mood shortcut. Verify it opens the app with a fixed logo and the widget still reacts to check-ins.
+- Test an incomplete 10 PM check-in through midnight. Complete it after midnight, edit both dates, and confirm the 9 AM wallpaper uses the correct plan, outcome and new goal.
 
 - Upgrade over 2.1.0 and verify existing activities. Add an activity, search for it again and check its totals after relaunch.
 - Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight, 9 AM and 10 PM the following day.

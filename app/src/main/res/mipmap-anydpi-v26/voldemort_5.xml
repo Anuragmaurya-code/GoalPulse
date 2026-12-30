@@ -1,6 +1,0 @@
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/base"/>
-    <foreground>
-        <inset android:drawable="@drawable/launcher_voldemort_5" android:inset="15%"/>
-    </foreground>
-</adaptive-icon>

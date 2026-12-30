@@ -6,4 +6,4 @@
     android:background="@android:color/transparent"
     android:scaleType="fitCenter"
     android:contentDescription="@string/widget_summary"
-    android:src="@mipmap/voldemort_0" />
+    android:src="@mipmap/launcher" />

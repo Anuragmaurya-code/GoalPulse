@@ -11,6 +11,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
             if (Math.abs(System.currentTimeMillis() - due) < 900000L) Reminders.test(context);
             return;
         }
+        EveningAlert.dismissed(Store.get(context),intent);
         Reminders.action(context, intent);
         Reminders.sync(context);
         ReportWallpaper.check(context,this);

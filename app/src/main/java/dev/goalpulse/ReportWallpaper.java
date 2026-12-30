@@ -25,29 +25,45 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import static dev.goalpulse.Ui.*;
 
-/** The hourly alarm also covers both lock-screen updates, even with notifications off. */
+/** Scheduled updates and edits use the latest dated entries, never yesterday's frozen preview. */
 final class ReportWallpaper {
-    private static final String FIRST="reportFirst", LAST="reportLast", STATUS="reportStatus";
-    private static final String REPLAY="reportReapplied", SNAPSHOT="reportSnapshot";
+    private static final String FIRST="reportFirst", STATUS="reportStatus";
+    private static final String SLOT="dailyWallpaperSlot", REV="dailyWallpaperRevision";
     private static final ExecutorService WRITER=Executors.newSingleThreadExecutor();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
-    private static boolean busy;
+    private static String inFlight;
+
+    static boolean enabled(Store db) { return db.prefs.contains(FIRST); }
+
+    private static DayReport report(Store db,LocalDateTime now) {
+        LocalDateTime end=DayReport.cutoff(now);
+        LocalDate date=end.toLocalDate();
+        return new DayReport(db.focusDay(end),now,db.daily(date),db.daily(date.plusDays(1)),db.focus());
+    }
+
+    static void hourChanged(Context c,LocalDate date) {
+        if (date.equals(DailyEntry.latest(LocalDateTime.now()))) edited(c,date,date);
+    }
+
+    static void edited(Context c,LocalDate first,LocalDate last) {
+        Store db=Store.get(c);
+        if (!enabled(db)) return;
+        LocalDate shown=DailyEntry.latest(LocalDateTime.now());
+        if (last.isBefore(shown) || first.isAfter(shown.plusDays(1))) return;
+        SharedPreferences p=db.prefs;
+        p.edit().putInt(REV,p.getInt(REV,0)+1).apply();
+        check(c,null);
+    }
 
     static void check(Context context,BroadcastReceiver receiver) {
         Store db=Store.get(context);
-        if (busy || !db.started() || !db.focus()) return;
-        LocalDateTime time=DayReport.due(LocalDateTime.now(),db.prefs.getString(FIRST,""),
-                db.prefs.getString(LAST,""),db.prefs.getString(REPLAY,""));
-        if (time==null) return;
-        LocalDate date=DayReport.latestDate(time);
-        DayReport report=DayReport.restore(db.prefs.getString(SNAPSHOT,""),date);
-        if (report==null) {
-            // Also covers an upgrade from 2.3, or a phone that was off at 10 PM.
-            LocalDateTime evening=date.atTime(DayReport.AT);
-            report=new DayReport(db.focusDay(evening),evening);
-            db.prefs.edit().putString(SNAPSHOT,report.snapshot()).apply();
-        }
-        apply(context,report,receiver==null?null:receiver.goAsync(),time);
+        if (!db.started() || !enabled(db)) return;
+        LocalDateTime now=LocalDateTime.now();
+        String key=DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus();
+        if (key.equals(db.prefs.getString(SLOT,"")) || key.equals(inFlight)) return;
+        DayReport data=report(db,now);
+        inFlight=key;
+        apply(context,data,receiver==null?null:receiver.goAsync(),key);
     }
 
     @SuppressWarnings("deprecation")
@@ -64,12 +80,10 @@ final class ReportWallpaper {
         Bitmap frame=null;
         try {
             WallpaperManager wm=WallpaperManager.getInstance(app);
-            if(!wm.isWallpaperSupported() || !wm.isSetWallpaperAllowed()) return false;
+            if (!wm.isWallpaperSupported() || !wm.isSetWallpaperAllowed()) return false;
             Point size=dimensions(app);
             frame=ReportArt.render(report,size.x,size.y);
-            SharedPreferences prefs=app.getSharedPreferences("settings",Context.MODE_PRIVATE);
-            if (!manual && (!prefs.contains(FIRST) || !prefs.getBoolean("focusMode",true))) return false;
-            // Never request the current wallpaper or touch the home screen.
+            if (!manual && !app.getSharedPreferences("settings",Context.MODE_PRIVATE).contains(FIRST)) return false;
             return wm.setBitmap(frame,null,false,WallpaperManager.FLAG_LOCK)>0;
         } catch(IOException | RuntimeException e) {
             return false;
@@ -78,39 +92,26 @@ final class ReportWallpaper {
         }
     }
 
-    private static void apply(Context c,DayReport report,BroadcastReceiver.PendingResult pending,LocalDateTime scheduled) {
-        boolean manual=scheduled==null;
+    private static void apply(Context c,DayReport report,BroadcastReceiver.PendingResult pending,String key) {
+        boolean manual=key==null;
         Context app=c.getApplicationContext();
-        if (busy) {
-            if (pending!=null) pending.finish();
-            if (manual) Toast.makeText(app,"A report is already being applied.",Toast.LENGTH_SHORT).show();
-            return;
-        }
-        busy=true;
+        // Serial writes ensure an edit during the 10 PM render wins, even on a slow device.
         WRITER.execute(()->{
             boolean success=write(app,report,manual);
             MAIN.post(()->{
                 try {
                     Store db=Store.get(app);
+                    if (!manual && key.equals(inFlight)) inFlight=null;
+                    if (!manual && !enabled(db)) return;
                     DateTimeFormatter stamp=DateTimeFormatter.ofPattern("d MMM, h:mm a",Locale.ENGLISH);
-                    boolean replay=!manual && scheduled.toLocalTime().equals(DayReport.REAPPLY);
-                    String status=success?(replay?"Reapplied · ":"Last applied · ")+LocalDateTime.now().format(stamp)
-                            +"\nReport · "+report.at.format(stamp)
-                            :"Couldn’t change the lock screen. Try Apply now or check your phone’s wallpaper settings.";
+                    String status=success?"Last applied · "+LocalDateTime.now().format(stamp)
+                            :"Couldn’t change the lock screen. Check your wallpaper settings.";
                     SharedPreferences.Editor e=db.prefs.edit().putString(STATUS,status);
-                    if (db.prefs.contains(FIRST) && db.focus()) {
-                        // A daytime preview never replaces the saved evening or claims a scheduled slot.
-                        if (!manual || (success && !report.at.toLocalTime().isBefore(DayReport.AT))) {
-                            String date=report.at.toLocalDate().toString();
-                            e.putString(LAST,date).putString(SNAPSHOT,report.snapshot());
-                            if (replay) e.putString(REPLAY,date);
-                        }
-                    }
+                    if (!manual && success) e.putString(SLOT,key);
                     e.apply();
                     if (manual) Toast.makeText(app,success?"Lock screen updated":status,Toast.LENGTH_LONG).show();
                     PulseActivity.refreshIfVisible();
                 } finally {
-                    busy=false;
                     if (pending!=null) pending.finish();
                 }
             });
@@ -121,41 +122,43 @@ final class ReportWallpaper {
         SharedPreferences prefs=a.db.prefs;
         LinearLayout card=a.card(12);
         a.add(card,a.label("LOCK SCREEN",MINT),0);
-        CheckBox enabled=a.check("10 PM report + 9 AM refresh",prefs.contains(FIRST));
+        CheckBox enabled=a.check("10 PM report + 9 AM refresh",enabled(a.db));
         enabled.setOnCheckedChangeListener((v,state)->{
+            SharedPreferences.Editor edit=prefs.edit().remove("reportSnapshot").remove("reportLast")
+                    .remove("reportReapplied").remove(SLOT);
             if (state) {
-                prefs.edit().putString(FIRST,DayReport.firstDate(LocalDateTime.now()).toString()).apply();
-                a.toast("Your next 10 PM report will return at 9 AM.");
-                Reminders.sync(a);
+                edit.putString(FIRST,LocalDate.now().toString()).apply();
+                check(a,null);
             } else {
-                prefs.edit().remove(FIRST).remove(SNAPSHOT).remove(LAST).remove(REPLAY).apply();
+                edit.remove(FIRST).apply();
                 a.toast("Updates stopped. Your current wallpaper stays in place.");
             }
+            Reminders.sync(a);
         });
         a.add(card,enabled,6);
-        a.add(card,a.text("Show your goal and totals on the lock screen at 10 PM. The same report returns at 9 AM, even after a restart. Anyone can see the report. Notes stay private.",14,SUB,false),5);
+        a.add(card,a.text("Show your plan, results and next goal. Updates now, after edits, at 10 PM, midnight and 9 AM. Anyone can see this text. Hourly notes stay private.",14,SUB,false),5);
         a.add(card,a.secondary("Preview & test wallpaper",()->preview(a)),13);
         String status=prefs.getString(STATUS,"");
         if (!status.isEmpty()) a.add(card,a.text(status,13,SUB,false),8);
     }
 
     private static void preview(PulseActivity a) {
-        LocalDateTime now=LocalDateTime.now();
-        DayReport report=new DayReport(a.db.focusDay(now),now);
+        DayReport report=report(a.db,LocalDateTime.now());
         Point screen=dimensions(a);
         LinearLayout box=a.col();
         a.pad(box,18,8);
-        int height=Math.min(a.dp(405),Math.round(a.getResources().getDisplayMetrics().heightPixels*.48f));
+        int height=Math.min(a.dp(480),Math.round(a.getResources().getDisplayMetrics().heightPixels*.55f));
         int width=Math.round(height*(screen.x/(float)screen.y));
         ImageView preview=new ImageView(a);
         preview.setImageBitmap(ReportArt.render(report,width,height));
-        preview.setContentDescription(report.goal+", "+report.productive+" productive hours out of "+report.hours.length);
+        preview.setContentDescription(report.goal+". Planned "+report.planned+". Completed "+report.completed+
+                ". Next goal "+report.nextGoal);
         a.put(box,preview,MATCH,height,0,0);
-        a.add(box,a.text("Apply now replaces your lock screen with this snapshot. The home screen and daily schedule stay unchanged. To restore an older wallpaper, select it again in phone settings.",14,SUB,false),12);
+        a.add(box,a.text("Apply now changes only the lock screen. Long entries are shortened here. The full text stays in Journal.",14,SUB,false),12);
         ScrollView scroller=new ScrollView(a);
         scroller.addView(box);
-        new AlertDialog.Builder(a).setTitle("Today so far").setView(scroller)
+        new AlertDialog.Builder(a).setTitle("Lock screen preview").setView(scroller)
                 .setNegativeButton("Cancel",null).setPositiveButton("Apply now",(dlg,which)->
-                        apply(a,report,null,null)).show();
+                        apply(a,report(a.db,LocalDateTime.now()),null,null)).show();
     }
 }

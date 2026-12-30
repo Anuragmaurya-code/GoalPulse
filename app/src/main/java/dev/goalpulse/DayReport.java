@@ -4,89 +4,51 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-/** The 10 PM report and the following 9 AM refresh share one note-free snapshot. */
+/** A report always compares one calendar day's plan and outcome with the next goal. */
 final class DayReport {
-    static final LocalTime AT=LocalTime.of(22,0), REAPPLY=LocalTime.of(9,0);
+    static final LocalTime AT=DailyEntry.REVIEW, REAPPLY=LocalTime.of(9,0);
     static final int UNLOGGED=-1;
     final LocalDateTime at;
-    final String goal;
+    final String goal, planned, completed, nextGoal;
+    final boolean evening, hourly;
     final int productive, personal, wasted, unlogged, percent;
     final int[] hours;
 
-    DayReport(FocusDay day, LocalDateTime at) {
-        this(at,day.goal,slots(day));
-    }
-
-    private static int[] slots(FocusDay day) {
-        int[] entries=new int[day.due];
-        for(int i=0;i<entries.length;i++) {
+    DayReport(FocusDay day, LocalDateTime now, DailyEntry previous, DailyEntry next, boolean hourly) {
+        at=cutoff(now);
+        if (!day.date.equals(previous.date) || !day.date.equals(at.toLocalDate())
+                || !next.date.equals(day.date.plusDays(1)) || day.hour!=at.getHour())
+            throw new IllegalArgumentException("Report dates do not match");
+        evening=now.toLocalDate().equals(day.date);
+        this.hourly=hourly;
+        goal=hourly?day.goal:"Daily goals";
+        planned=previous.goal;
+        completed=previous.completed;
+        nextGoal=next.goal;
+        productive=day.productive;
+        personal=day.personal;
+        wasted=day.wasted;
+        unlogged=day.open;
+        percent=day.due==0?0:Math.round(100f*productive/day.due);
+        hours=new int[day.due];
+        for(int i=0;i<hours.length;i++) {
             FocusDay.Log log=day.entries[i+FocusDay.FIRST];
-            entries[i]=log==null?UNLOGGED:log.productive()?FocusDay.PRODUCTIVE:log.activity;
-        }
-        return entries;
-    }
-
-    private DayReport(LocalDateTime at,String goal,int[] hours) {
-        this.at=at;
-        this.goal=goal;
-        this.hours=hours;
-        int work=0,off=0,lost=0;
-        for (int h:hours) {
-            switch(h) {
-                case FocusDay.PRODUCTIVE: work++; break;
-                case FocusDay.PERSONAL: off++; break;
-                case FocusDay.WASTED: lost++; break;
-                case UNLOGGED: break;
-                default: throw new IllegalArgumentException("Invalid report category");
-            }
-        }
-        productive=work;
-        personal=off;
-        wasted=lost;
-        unlogged=hours.length-work-off-lost;
-        percent=hours.length==0?0:Math.round(100f*work/hours.length);
-    }
-
-    // Save the displayed fields only, so a later edit or rename cannot rewrite last night.
-    String snapshot() {
-        StringBuilder data=new StringBuilder();
-        for (int h:hours) data.append((char)('0'+h+1));
-        return at+"\n"+data+"\n"+goal;
-    }
-
-    static DayReport restore(String snapshot,LocalDate expected) {
-        try {
-            String[] fields=snapshot.split("\n",3);
-            if (fields.length!=3) return null;
-            LocalDateTime at=LocalDateTime.parse(fields[0]);
-            if (!at.toLocalDate().equals(expected) || at.toLocalTime().isBefore(AT)
-                    || fields[1].length()!=at.getHour()-FocusDay.FIRST+1) return null;
-            int[] values=new int[fields[1].length()];
-            for (int i=0;i<values.length;i++) values[i]=fields[1].charAt(i)-'0'-1;
-            return new DayReport(at,fields[2],values);
-        } catch (java.time.DateTimeException | IllegalArgumentException invalid) {
-            return null;
+            hours[i]=log==null?UNLOGGED:log.productive()?FocusDay.PRODUCTIVE:log.activity;
         }
     }
 
-    static LocalDate firstDate(LocalDateTime enabled) {
-        return enabled.toLocalTime().isBefore(AT)?enabled.toLocalDate():enabled.toLocalDate().plusDays(1);
+    static LocalDateTime cutoff(LocalDateTime now) {
+        LocalDate day=DailyEntry.latest(now);
+        return day.atTime(day.equals(now.toLocalDate())?now.getHour():FocusDay.LAST,0);
     }
 
-    static LocalDate latestDate(LocalDateTime now) {
-        return now.toLocalTime().isBefore(AT)?now.toLocalDate().minusDays(1):now.toLocalDate();
+    static LocalDateTime slot(LocalDateTime now) {
+        LocalTime time=now.toLocalTime();
+        return now.toLocalDate().atTime(!time.isBefore(AT)?AT:
+                !time.isBefore(REAPPLY)?REAPPLY:LocalTime.MIDNIGHT);
     }
 
-    /** Both markers refer to the evening's date. A delayed wake applies only the newest due slot. */
-    static LocalDateTime due(LocalDateTime now,String first,String last,String reapplied) {
-        if (first.isEmpty()) return null;
-        LocalDate date=latestDate(now);
-        if (date.isBefore(LocalDate.parse(first))) return null;
-        LocalDateTime morning=date.plusDays(1).atTime(REAPPLY);
-        if (!now.isBefore(morning)) {
-            if (!last.isEmpty() && date.isBefore(LocalDate.parse(last))) return null;
-            return reapplied.isEmpty() || date.isAfter(LocalDate.parse(reapplied)) ? morning : null;
-        }
-        return last.isEmpty() || date.isAfter(LocalDate.parse(last)) ? date.atTime(AT) : null;
+    static LocalDateTime next(LocalDateTime now) {
+        return now.toLocalTime().isBefore(REAPPLY)?now.toLocalDate().atTime(REAPPLY):DailyEntry.next(now);
     }
 }

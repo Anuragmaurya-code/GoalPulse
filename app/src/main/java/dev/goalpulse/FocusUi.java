@@ -98,6 +98,7 @@ final class FocusUi {
         else if (!Reminders.exact(a))
             a.add(a.body,a.button("Timing is approximate  ·  Set up",0xff392b22,AMBER,a::exactSettings),10);
 
+        a.daily.today(day.date);
         LinearLayout summary=a.row();
         a.add(a.body,summary,22);
         a.flex(summary,a.label("TODAY",SUB));
@@ -221,6 +222,13 @@ final class FocusUi {
         a.pad(box,20,12);
         a.add(box,a.label(day.format(DAY).toUpperCase(Locale.ENGLISH),MINT),2);
         a.add(box,a.text(FocusDay.range(hour),25,TEXT,true),6);
+        String plan=db.daily(day).goal;
+        if (!plan.isEmpty()) {
+            TextView daily=a.text(plan,14,SUB,false);
+            daily.setMaxLines(2);
+            daily.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            a.add(box,daily,6);
+        }
         picker=new ActivityPicker(a,box,this::updateSave);
         note=a.field(previous==null?"":previous.note,"Optional note",2000,2);
         note.setMaxLines(3);
@@ -230,6 +238,7 @@ final class FocusUi {
                         .setMessage("This will remove the activity and note.")
                         .setNegativeButton("Cancel",null).setPositiveButton("Remove",(d,w)->{
                             db.removeHour(previous);
+                            ReportWallpaper.hourChanged(a,day);
                             editor.dismiss();
                             a.changed();
                         }).show()),8);
@@ -243,6 +252,7 @@ final class FocusUi {
                 if (!db.saveHour(new FocusDay.Log(day,hour,picker.selected,goal,note.getText().toString().trim()))) {
                     a.toast("That day has ended. Today’s log is still open.");
                 }
+                ReportWallpaper.hourChanged(a,day);
                 if (previous==null) MissedFloat.saved(db,day,hour);
                 editor.dismiss();
                 a.changed();

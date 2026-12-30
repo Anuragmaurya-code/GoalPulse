@@ -35,7 +35,8 @@ public final class PulseActivity extends Ui {
     GoalEditor editor;
     private Intent pendingOpen;
     private FocusUi focus;
-    private boolean showSeparate;
+    DailyUi daily;
+    private boolean showSeparate,showDaily;
     private final Runnable hourChange=new Runnable(){
         @Override public void run() {
             if (visible.get()!=PulseActivity.this) return;
@@ -48,7 +49,7 @@ public final class PulseActivity extends Ui {
 
     private void watchClock() {
         root.removeCallbacks(hourChange);
-        if (db.focus()) {
+        if (db.started()) {
             LocalDateTime now=LocalDateTime.now();
             long elapsed=(now.getMinute()*60L+now.getSecond())*1000+now.getNano()/1000000;
             root.postDelayed(hourChange,3600020L-elapsed);
@@ -59,6 +60,7 @@ public final class PulseActivity extends Ui {
         super.onCreate(state);
         db = Store.get(this);
         focus=new FocusUi(this);
+        daily=new DailyUi(this);
         showSeparate=!db.focus();
         root = col();
         root.setBackgroundColor(BG);
@@ -80,7 +82,9 @@ public final class PulseActivity extends Ui {
         else {
             tab = state.getInt("tab");
             showSeparate=state.getBoolean("separate",!db.focus());
+            showDaily=state.getBoolean("showDaily");
             focus.restore(state);
+            daily.restore(state);
             if (state.containsKey("edit")) {
                 int id = state.getInt("edit");
                 Goal g = id == 0 ? new Goal() : db.find(id);
@@ -93,6 +97,8 @@ public final class PulseActivity extends Ui {
         super.onSaveInstanceState(state);
         state.putInt("tab", tab);
         state.putBoolean("separate",showSeparate);
+        state.putBoolean("showDaily",showDaily);
+        daily.keep(state);
         focus.keep(state);
         if (editor != null) editor.keep(state);
     }
@@ -120,6 +126,12 @@ public final class PulseActivity extends Ui {
     private void handleOpen() {
         Intent event = pendingOpen;
         pendingOpen = null;
+        if (EveningAlert.OPEN.equals(event.getAction()) && db.started()) {
+            LocalDate date=LocalDate.parse(event.getStringExtra("day"));
+            navigate(0);
+            daily.open(date);
+            return;
+        }
         if (FocusAlerts.OPEN.equals(event.getAction())) {
             if (!db.focus() || !db.started()) return;
             focus.missedOnly=event.getBooleanExtra("missed",false);
@@ -160,7 +172,7 @@ public final class PulseActivity extends Ui {
     }
     void navigate(int dest) {
         editor = null;
-        if (dest==1) showSeparate=!db.focus();
+        if (dest==1) { showSeparate=!db.focus(); showDaily=false; }
         if (dest==0) watchClock();
         tab = dest;
         render(false);
@@ -262,6 +274,7 @@ public final class PulseActivity extends Ui {
             } else if (next != null && next.equals(upcoming)) simultaneous++;
         }
         heading(now.format(DAY).toUpperCase(Locale.ENGLISH), "Today");
+        daily.today(now.toLocalDate());
         if (!all.isEmpty()) {
             LinearLayout hero = col();
             add(body, hero, 16);
@@ -397,13 +410,16 @@ public final class PulseActivity extends Ui {
         heading("SAVED ON THIS PHONE", "Journal");
         LinearLayout tabs=row();
         add(body,tabs,15);
-        flex(tabs,button("Hourly log",showSeparate?RAISED:MINT,showSeparate?TEXT:INK,()->{
-            showSeparate=false; pageSize=40; render(false);
-        }));
-        gap(tabs,7);
-        flex(tabs,button("Separate goals",showSeparate?MINT:RAISED,showSeparate?INK:TEXT,()->{
-            showSeparate=true; pageSize=40; render(false);
-        }));
+        String[] labels={"Hourly log","Daily","Goals"};
+        int active=showDaily?1:showSeparate?2:0;
+        for (int i=0;i<labels.length;i++) {
+            int index=i;
+            if (index>0) gap(tabs,6);
+            flex(tabs,button(labels[i],active==i?MINT:RAISED,active==i?INK:TEXT,()->{
+                showDaily=index==1; showSeparate=index==2; pageSize=40; render(false);
+            }));
+        }
+        if (showDaily) { daily.history(); return; }
         if (!showSeparate) {focus.history(); return;}
         List<Store.Entry> list = db.recent(pageSize + 1);
         if (list.isEmpty()) {
@@ -494,7 +510,6 @@ public final class PulseActivity extends Ui {
             default: info="Doom reacts to your check-ins. A missed hour is different from an hour you mark as wasted.";
         }
         add(body,text(info,14,SUB,false),13);
-        if (state.style==WidgetStyle.VOLDEMORT) iconChoice(state);
         if (state.style.hasGallery()) add(body,link("Explore 12 moods",focus::gallery),3);
         if (!placed) {
             add(body,primary("Add 2 × 1 widget",this::requestWidget),15);
@@ -515,47 +530,6 @@ public final class PulseActivity extends Ui {
                 : "You can also long-press the home screen and choose Widgets → GoalPulse.";
         add(body,text(help,14,SUB,false),8);
         add(body,text(db.focus()?"The count includes this hour and any earlier gaps. Tap to open Today.":"Tap the widget to open Today.",14,SUB,false),12);
-    }
-
-    private void iconChoice(WidgetState state) {
-        boolean follow=db.prefs.getBoolean(LauncherIcon.FOLLOW,true);
-        boolean pinned=LauncherIcon.pinned(this);
-        LinearLayout panel=card(12);
-        LinearLayout line=row();
-        add(panel,line,0);
-        ImageView icon=new ImageView(this);
-        icon.setImageResource(LauncherIcon.preview(follow ? state.mood : -1));
-        put(line,icon,dp(48),dp(48),0,0);
-        gap(line,9);
-        LinearLayout labels=col();
-        flex(line,labels);
-        android.widget.CheckBox toggle=check("Match home icon to mood",follow);
-        toggle.setOnCheckedChangeListener((button,value)->{
-            db.prefs.edit().putBoolean(LauncherIcon.FOLLOW,value).apply();
-            GoalWidget.refresh(this);
-            render(true);
-        });
-        add(labels,toggle,0);
-        TextView name=text(follow ? Voldemort.NAMES[state.mood] : "Original GoalPulse icon",13,follow?MINT:SUB,false);
-        pad(name,7,2);
-        add(labels,name,0);
-        if (follow) {
-            add(panel,text(pinned ? "Your mood shortcut updates in place. Use Pin again only if it disappeared."
-                    : "Pin the changing portrait here. The regular app icon stays fixed in the drawer and on Home.",14,SUB,false),9);
-            // A launcher may report a shortcut as pinned after removing it from the visible grid.
-            add(panel,pinned ? secondary("Pin again",()->pinMood(state.mood))
-                    : primary("Pin mood icon",()->pinMood(state.mood)),12);
-            add(panel,text("For a borderless portrait, resize the GoalPulse widget to 1 × 1.",13,SUB,false),9);
-        } else if (pinned) {
-            add(panel,text("Your pinned icon keeps its spot and uses the regular logo.",14,SUB,false),9);
-        }
-    }
-
-    private void pinMood(int mood) {
-        if (LauncherIcon.pin(this,mood)) return;
-        new AlertDialog.Builder(this).setTitle("Pin from the app drawer")
-                .setMessage("Long-press GoalPulse and drag the portrait shortcut onto your home screen. You can also resize the GoalPulse widget to 1 × 1.")
-                .setPositiveButton("Got it",null).show();
     }
 
     private void requestWidget() {
@@ -586,10 +560,8 @@ public final class PulseActivity extends Ui {
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
         focus.settings();
-        if (db.focus()) {
-            MissedFloat.settings(this);
-            ReportWallpaper.settings(this);
-        }
+        if (db.focus()) MissedFloat.settings(this);
+        ReportWallpaper.settings(this);
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
@@ -618,7 +590,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.5.3   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.6.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

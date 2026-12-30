@@ -81,11 +81,13 @@ final class Reminders {
         channel(c);
         boolean notify = allowed(c);
         LocalDateTime now = LocalDateTime.now();
+        LocalDateTime evening=EveningAlert.sync(c,db,now,notify);
+        if (db.started() && ReportWallpaper.enabled(db)) evening=earlier(evening,DayReport.next(now));
         if (db.focus()) {
             boolean active=db.started() && notify && now.getHour()>=FocusDay.FIRST;
             FocusReminder plan=active?FocusAlerts.plan(db,now,db.focusDay(now)):null;
             LocalDateTime next=active?plan.next:FocusDay.next(now);
-            schedule(c,db.started()?next:null);
+            schedule(c,db.started()?earlier(next,evening):null);
             if (!db.prefs.getBoolean("runningFocus",false) && db.started()) {
                 for (Goal g:db.goals()) cancel(c,g.id);
                 db.prefs.edit().putBoolean("runningFocus",true).apply();
@@ -112,7 +114,7 @@ final class Reminders {
             if (g.latest(now) > g.sentThrough) db.delivered(g, g.latest(now));
             next = earlier(next, g.next(now, done));
         }
-        schedule(c, next);
+        schedule(c, earlier(next,evening));
         GoalWidget.refresh(c);
     }
 

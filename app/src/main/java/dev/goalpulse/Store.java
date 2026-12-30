@@ -21,11 +21,31 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "pulse.db", null, 3);
+        super(c, "pulse.db", null, 4);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        if (!prefs.getBoolean("staticLogo",false)) retireLegacyShortcut(c);
         if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
             prefs.edit().remove("wall").remove("theme").remove("position").remove("wallError")
                     .remove("lastBoard").remove("wallId").remove("updated").apply();
+        }
+    }
+
+    // One upgrade only. A previously pinned item remains a usable, static app shortcut.
+    private void retireLegacyShortcut(Context c) {
+        android.content.pm.ShortcutManager sm=c.getSystemService(android.content.pm.ShortcutManager.class);
+        final String id="goalpulse.mood";
+        try {
+            for (android.content.pm.ShortcutInfo pin:sm.getPinnedShortcuts()) {
+                if (!id.equals(pin.getId())) continue;
+                android.content.pm.ShortcutInfo fixed=new android.content.pm.ShortcutInfo.Builder(c,id)
+                        .setIcon(android.graphics.drawable.Icon.createWithResource(c,R.mipmap.launcher)).build();
+                if (!sm.updateShortcuts(java.util.Collections.singletonList(fixed))) return;
+            }
+            for (android.content.pm.ShortcutInfo item:sm.getDynamicShortcuts())
+                if (id.equals(item.getId())) sm.removeDynamicShortcuts(java.util.Collections.singletonList(id));
+            prefs.edit().remove("followVoldemortMood").putBoolean("staticLogo",true).apply();
+        } catch (RuntimeException unavailable) {
+            android.util.Log.w("GoalPulse","Legacy shortcut cleanup deferred",unavailable);
         }
     }
 
@@ -38,11 +58,94 @@ final class Store extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX recent ON entries(recorded DESC)");
         addFocus(db);
         addActivities(db);
+        addDaily(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion<2) addFocus(db);
         if (oldVersion<3) addActivities(db);
+        if (oldVersion<4) addDaily(db);
+    }
+
+    private static void addDaily(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE daily_log (day TEXT PRIMARY KEY NOT NULL,"
+                +" plan TEXT NOT NULL DEFAULT '', completed TEXT NOT NULL DEFAULT '',"
+                +" prompted INTEGER NOT NULL DEFAULT 0)");
+    }
+
+    private static DailyEntry daily(Cursor c) {
+        return new DailyEntry(LocalDate.parse(c.getString(0)),c.getString(1),c.getString(2));
+    }
+
+    DailyEntry daily(LocalDate day) {
+        try (Cursor c=getReadableDatabase().rawQuery("SELECT day,plan,completed FROM daily_log WHERE day=?",
+                new String[]{day.toString()})) {
+            return c.moveToFirst()?daily(c):new DailyEntry(day,"","");
+        }
+    }
+
+    List<DailyEntry> dailyHistory(int limit) {
+        List<DailyEntry> list=new ArrayList<>();
+        try (Cursor c=getReadableDatabase().rawQuery(
+                "SELECT day,plan,completed FROM daily_log ORDER BY day DESC LIMIT ?",
+                new String[]{Integer.toString(limit)})) {
+            while (c.moveToNext()) list.add(daily(c));
+        }
+        return list;
+    }
+
+    private static void ensureDay(SQLiteDatabase db,LocalDate day) {
+        db.execSQL("INSERT OR IGNORE INTO daily_log(day) VALUES (?)",new String[]{day.toString()});
+    }
+
+    // Each date owns both fields. A review writes across dates without touching either neighbour.
+    void saveDaily(DailyEntry entry) {
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ensureDay(db,entry.date);
+            db.execSQL("UPDATE daily_log SET plan=?, completed=? WHERE day=?",
+                    new String[]{entry.goal,entry.completed,entry.date.toString()});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    void saveReview(LocalDate date,String result,String plan) {
+        DailyEntry day=new DailyEntry(date,"",result);
+        DailyEntry next=new DailyEntry(date.plusDays(1),plan,"");
+        if (!day.reviewedWith(next)) throw new IllegalArgumentException("Both parts are required");
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            ensureDay(db,date);
+            ensureDay(db,next.date);
+            db.execSQL("UPDATE daily_log SET completed=? WHERE day=?",new String[]{day.completed,date.toString()});
+            db.execSQL("UPDATE daily_log SET plan=? WHERE day=?",new String[]{next.goal,next.date.toString()});
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
+    void markReviewDue(LocalDateTime now) {
+        String first=prefs.getString("dailyFirst","");
+        if (first.isEmpty()) {
+            first=now.toLocalDate().toString();
+            prefs.edit().putString("dailyFirst",first).apply();
+        }
+        LocalDate date=DailyEntry.latest(now);
+        if (date.isBefore(LocalDate.parse(first)) || date.toString().equals(prefs.getString("dailyMarked",""))) return;
+        SQLiteDatabase db=getWritableDatabase();
+        ensureDay(db,date);
+        db.execSQL("UPDATE daily_log SET prompted=1 WHERE day=?",new String[]{date.toString()});
+        prefs.edit().putString("dailyMarked",date.toString()).apply();
+    }
+
+    LocalDate pendingReview(LocalDateTime now) {
+        try (Cursor c=getReadableDatabase().rawQuery(
+                "SELECT a.day FROM daily_log a LEFT JOIN daily_log b ON b.day=date(a.day,'+1 day')"
+                +" WHERE a.prompted=1 AND a.day<=? AND (a.completed='' OR COALESCE(b.plan,'')='')"
+                +" ORDER BY a.day DESC LIMIT 1",new String[]{DailyEntry.latest(now).toString()})) {
+            return c.moveToFirst()?LocalDate.parse(c.getString(0)):null;
+        }
     }
 
     private static void addFocus(SQLiteDatabase db) {

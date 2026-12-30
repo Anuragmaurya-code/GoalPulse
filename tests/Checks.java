@@ -264,69 +264,56 @@ public class Checks {
         FocusDay day=new FocusDay(ten,"Job switch",entries);
         eq(day.top,"Mock Interview"); eq(day.productive,4); eq(day.personal,2); eq(day.wasted,1);
         eq(day.entries[7].name,"DSA"); eq(day.entries[10].name,"Reading");
-        DayReport r=new DayReport(day,ten);
+        LocalDate tomorrow=MON.plusDays(1);
+        DailyEntry planned=new DailyEntry(MON,"  Practice SQL  ","Solved 3 queries");
+        DailyEntry next=new DailyEntry(tomorrow,"Apply for two roles","");
+        eq(planned.goal,"Practice SQL");
+        eq(planned.reviewedWith(next),true);
+        eq(planned.reviewedWith(new DailyEntry(tomorrow," \u00a0\u200b\n ","done")),false);
+        eq(new DailyEntry(MON,"Goal","\t").reviewedWith(next),false);
+        eq(planned.reviewedWith(planned),false);
+        DayReport r=new DayReport(day,ten,planned,next,true);
         eq(r.percent,25); eq(r.hours.length,16); eq(r.unlogged,9);
         eq(r.hours[0],0); eq(r.hours[5],5); eq(r.hours[6],6); eq(r.hours[15],-1);
-        eq(new DayReport(new FocusDay(at(5,0),"Other",entries),at(5,0)).percent,0);
-        String mon=MON.toString(),yesterday=MON.minusDays(1).toString();
-        eq(DayReport.firstDate(at(21,59)),MON);
-        eq(DayReport.firstDate(ten),MON.plusDays(1));
-        eq(DayReport.latestDate(at(15,10)),MON.minusDays(1));
-        eq(DayReport.due(ten,"","",""),null);
-        eq(DayReport.due(at(21,59),mon,"",""),null);
-        eq(DayReport.due(ten,mon,"",""),ten);
-        eq(DayReport.due(at(22,45),mon,mon,""),null);
-        eq(DayReport.due(at(23,55),mon,yesterday,""),ten);
-        eq(DayReport.due(at(0,1).plusDays(1),mon,mon,""),null);
-        eq(DayReport.due(at(6,30).plusDays(1),mon,"",""),ten);
-        eq(DayReport.due(ten.plusDays(1),mon,mon,""),ten.plusDays(1));
-        LocalDateTime nine=at(9,0).plusDays(1);
-        eq(DayReport.due(nine.minusNanos(1),mon,mon,""),null);
-        eq(DayReport.due(nine,mon,mon,""),nine);
-        eq(DayReport.due(nine,mon,mon,mon),null);
-        eq(DayReport.due(nine,"",mon,""),null);
-        eq(DayReport.due(nine,MON.plusDays(1).toString(),mon,""),null);
-        eq(DayReport.due(nine.plusHours(3),mon,"",""),nine);
-        eq(DayReport.due(nine.plusHours(3),mon,mon,mon),null);
-        eq(DayReport.due(nine.plusHours(13),mon,mon,mon),ten.plusDays(1));
-        eq(DayReport.due(nine,mon,MON.plusDays(1).toString(),""),null);
-        eq(DayReport.due(nine.plusDays(3),mon,mon,mon),nine.plusDays(3));
-        eq(DayReport.due(nine,mon,mon,yesterday),nine);
-        eq(DayReport.due(ten,mon,"",yesterday),ten);
-        eq(r.snapshot().contains("private note"),false);
-        eq(r.snapshot().contains("Mock Interview"),false);
-        eq(DayReport.restore("",MON),null);
-        eq(DayReport.restore("damaged\nsnapshot\ntext",MON),null);
-        eq(DayReport.restore(r.snapshot(),MON.plusDays(1)),null);
-        DayReport original=DayReport.restore(r.snapshot(),MON);
-        eq(original.goal,"Job switch");
-        eq(original.at,ten);
-        eq(original.percent,25);
-        eq(Arrays.equals(original.hours,r.hours),true);
-        ArrayList<FocusDay.Log> later=new ArrayList<>(entries);
-        later.add(entry(22,0));
-        DayReport changed=new DayReport(new FocusDay(ten,"Learn guitar",later),ten);
-        eq(changed.productive,5);
-        eq(original.productive,4);
-        eq(original.hours[15],DayReport.UNLOGGED);
-        eq(changed.hours[15],FocusDay.PRODUCTIVE);
-        eq(DayReport.restore(changed.snapshot(),MON).goal,"Learn guitar");
-        // Every five-minute wake for a full week, including midnight and the month boundary.
-        String last="",morning="";
-        int writes=0;
-        for (int m=0;m<7*1440;m+=5) {
+        eq(r.evening,true); eq(r.planned,"Practice SQL"); eq(r.completed,"Solved 3 queries");
+        eq(r.nextGoal,"Apply for two roles");
+        LocalDateTime midnight=tomorrow.atStartOfDay(),nine=tomorrow.atTime(9,0);
+        eq(DailyEntry.latest(ten.minusNanos(1)),MON.minusDays(1));
+        eq(DailyEntry.latest(ten),MON);
+        eq(DailyEntry.latest(midnight),MON);
+        eq(DailyEntry.latest(nine),MON);
+        eq(DailyEntry.latest(nine.plusHours(13)),tomorrow);
+        eq(DailyEntry.next(ten.minusNanos(1)),ten);
+        eq(DailyEntry.next(ten),midnight);
+        eq(DailyEntry.next(midnight),tomorrow.atTime(22,0));
+        eq(DayReport.cutoff(ten),ten);
+        eq(DayReport.cutoff(midnight),MON.atTime(23,0));
+        eq(DayReport.cutoff(nine),MON.atTime(23,0));
+        eq(DayReport.slot(midnight),midnight);
+        eq(DayReport.slot(nine.minusNanos(1)),midnight);
+        eq(DayReport.slot(nine),nine);
+        eq(DayReport.next(ten),midnight);
+        eq(DayReport.next(midnight),nine);
+        eq(DayReport.next(nine),tomorrow.atTime(22,0));
+        List<FocusDay.Log> late=new ArrayList<>(entries);
+        late.add(entry(22,0));
+        DayReport morning=new DayReport(new FocusDay(at(23,0),"Job switch",late),nine,
+                new DailyEntry(MON,"Practice SQL","Solved 5 queries"),next,true);
+        eq(morning.evening,false); eq(morning.productive,6); eq(morning.hours.length,17);
+        eq(morning.completed,"Solved 5 queries"); eq(morning.nextGoal,next.goal);
+        eq(morning.completed.contains("private note"),false);
+        // Walk a week through New Year one minute at a time.
+        int changes=0;
+        for (int m=0;m<7*1440;m++) {
             LocalDateTime now=MON.atStartOfDay().plusMinutes(m);
-            LocalDateTime due=DayReport.due(now,mon,last,morning);
-            boolean refresh=now.getHour()==9 && !now.toLocalDate().equals(MON);
-            eq(due!=null,now.getMinute()==0 && (refresh || now.getHour()==22));
-            if (due==null) continue;
-            eq(due,now);
-            last=DayReport.latestDate(due).toString();
-            if (refresh) morning=last;
-            eq(DayReport.due(now,mon,last,morning),null);
-            writes++;
+            LocalDateTime slot=DayReport.slot(now);
+            eq(slot.isAfter(now),false);
+            eq(DayReport.next(now).isAfter(now),true);
+            eq(slot.equals(now),now.getMinute()==0 && (now.getHour()==0||now.getHour()==9||now.getHour()==22));
+            eq(DayReport.cutoff(now).toLocalDate(),DailyEntry.latest(now));
+            if (slot.equals(now)) changes++;
         }
-        eq(writes,13);
+        eq(changes,21);
     }
 
     static void checkFloating() {
@@ -360,8 +347,6 @@ public class Checks {
 
     static void checkLauncher() throws Exception {
         for (WidgetStyle style:WidgetStyle.values()) {
-            eq(style.matchesLauncher(true),style==WidgetStyle.VOLDEMORT);
-            eq(style.matchesLauncher(false),false);
             eq(style.portraitOnly(64),style==WidgetStyle.VOLDEMORT);
             eq(style.portraitOnly(0),false);
             eq(style.portraitOnly(110),false);
@@ -380,17 +365,10 @@ public class Checks {
         eq(target.hasAttribute("android:taskAffinity"),true);
         eq(target.getAttribute("android:taskAffinity"),"");
         eq(target.getElementsByTagName("intent-filter").getLength(),0);
-        // A dragged app icon belongs to a component, while a pinned shortcut belongs to an ID.
-        // Protect both paths even if all aliases happen to share the same drawable.
-        String launcher = new String(java.nio.file.Files.readAllBytes(
-                new java.io.File(root,"java/dev/goalpulse/LauncherIcon.java").toPath()),
-                java.nio.charset.StandardCharsets.UTF_8);
-        eq(launcher.contains("setComponentEnabledSetting"),false);
-        eq(launcher.contains("removeDynamicShortcuts"),false);
-        eq(launcher.contains("disableShortcuts"),false);
-        eq(launcher.contains("\"goalpulse.mood\""),true);
-        eq(launcher.contains("updateShortcuts("),true);
-        java.util.Set<String> images=new java.util.HashSet<>();
+        // Legacy aliases are kept solely for installed home icons.
+        eq(new java.io.File(root,"java/dev/goalpulse/LauncherIcon.java").exists(),false);
+        org.w3c.dom.Document icon=reader.parse(new java.io.File(root,"res/mipmap-anydpi-v26/launcher.xml"));
+        eq(icon.getDocumentElement().getTagName(),"adaptive-icon");
         java.util.Map<String,org.w3c.dom.Element> names=new java.util.HashMap<>();
         for (int i=0;i<aliases.getLength();i++) {
             org.w3c.dom.Element alias=(org.w3c.dom.Element)aliases.item(i);
@@ -398,7 +376,6 @@ public class Checks {
         }
         for (int i=-1;i<Voldemort.NAMES.length;i++) {
             String name=i<0?"MainActivity":"VoldemortIcon"+i;
-            String resource=i<0?"launcher":"voldemort_"+i;
             org.w3c.dom.Element alias=names.get("dev.goalpulse."+name);
             eq(alias!=null,true);
             eq(alias.getAttribute("android:enabled"),String.valueOf(i<0));
@@ -407,13 +384,6 @@ public class Checks {
             eq(alias.getAttribute("android:icon"),"@mipmap/launcher");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("action").item(0)).getAttribute("android:name"),"android.intent.action.MAIN");
             eq(((org.w3c.dom.Element)alias.getElementsByTagName("category").item(0)).getAttribute("android:name"),"android.intent.category.LAUNCHER");
-            org.w3c.dom.Document icon=reader.parse(new java.io.File(root,"res/mipmap-anydpi-v26/"+resource+".xml"));
-            eq(icon.getDocumentElement().getTagName(),"adaptive-icon");
-            if (i<0) continue;
-            eq(((org.w3c.dom.Element)icon.getElementsByTagName("inset").item(0)).getAttribute("android:drawable"),"@drawable/launcher_"+resource);
-            byte[] pixels=java.nio.file.Files.readAllBytes(new java.io.File(root,"res/drawable-nodpi/launcher_"+resource+".webp").toPath());
-            eq(pixels.length>0,true);
-            eq(images.add(java.util.Base64.getEncoder().encodeToString(pixels)),true);
         }
     }
 

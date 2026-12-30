@@ -45,7 +45,6 @@ enum WidgetStyle {
 
     boolean hasGallery() { return this==DOOM || this==VOLDEMORT; }
 
-    boolean matchesLauncher(boolean enabled) { return enabled && this==VOLDEMORT; }
 
     // Some launchers frame even an adaptive shortcut. A one-cell widget skips that frame.
     boolean portraitOnly(int widthDp) {

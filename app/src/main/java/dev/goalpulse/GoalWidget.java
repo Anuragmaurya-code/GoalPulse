@@ -63,29 +63,23 @@ public final class GoalWidget extends AppWidgetProvider {
 
     private static void publish(Context c) {
         Store db = Store.get(c);
-        boolean follow = db.started() && style(db).matchesLauncher(db.prefs.getBoolean(LauncherIcon.FOLLOW, true));
-        if (!follow) LauncherIcon.sync(c, -1);
         AlarmManager alarms = c.getSystemService(AlarmManager.class);
         AppWidgetManager manager = AppWidgetManager.getInstance(c);
         int[] ids = manager.getAppWidgetIds(new ComponentName(c, GoalWidget.class));
-        if (ids.length == 0 && !follow) {
+        if (ids.length == 0) {
             alarms.cancel(timer(c));
             return;
         }
         LocalDateTime now = LocalDateTime.now();
         List<Goal> goals = db.goals();
         WidgetState state = snapshot(db, goals, now);
-        // The selected style also controls the mood shortcut without a pinned 2 × 1 widget.
-        if (follow) LauncherIcon.sync(c, state.mood);
         // Cosmetic refreshes never wake the phone or require precise-alarm permission.
         boolean hasSchedule = db.focus() && db.started();
         for (Goal g : goals) if (g.enabled) { hasSchedule = true; break; }
-        // Hourly focus already refreshes its icon with each check-in alarm.
-        if (hasSchedule && (ids.length > 0 || !db.focus())) {
+        if (hasSchedule) {
             long time = state.nextVisualUpdate(now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
             alarms.set(AlarmManager.RTC, time, timer(c));
         } else alarms.cancel(timer(c));
-        if (ids.length == 0) return;
 
         Intent open = new Intent(c, PulseActivity.class).setAction(OPEN)
                 .putExtra("featured", state.featured)
@@ -108,7 +102,7 @@ public final class GoalWidget extends AppWidgetProvider {
     }
 
     @Override public void onReceive(Context context, Intent intent) {
-        if (ROTATE.equals(intent.getAction()) || LauncherIcon.PINNED.equals(intent.getAction())) {
+        if (ROTATE.equals(intent.getAction())) {
             refresh(context);
             PulseActivity.refreshIfVisible();
         } else super.onReceive(context, intent);

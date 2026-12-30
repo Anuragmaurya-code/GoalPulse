@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 
-/** Route both legacy launcher entries and the mood shortcut into the editor's task. */
+/** Route existing launcher entries and older pinned shortcuts into the editor's task. */
 public final class LauncherEntry extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
