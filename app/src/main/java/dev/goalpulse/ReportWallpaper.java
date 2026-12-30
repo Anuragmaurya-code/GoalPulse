@@ -17,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Toast;
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -24,9 +25,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import static dev.goalpulse.Ui.*;
 
-/** Reuse the local hourly alarm. A report is written at most once per scheduled date. */
+/** The hourly alarm also covers both lock-screen updates, even with notifications off. */
 final class ReportWallpaper {
     private static final String FIRST="reportFirst", LAST="reportLast", STATUS="reportStatus";
+    private static final String REPLAY="reportReapplied", SNAPSHOT="reportSnapshot";
     private static final ExecutorService WRITER=Executors.newSingleThreadExecutor();
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static boolean busy;
@@ -35,10 +37,17 @@ final class ReportWallpaper {
         Store db=Store.get(context);
         if (busy || !db.started() || !db.focus()) return;
         LocalDateTime time=DayReport.due(LocalDateTime.now(),db.prefs.getString(FIRST,""),
-                db.prefs.getString(LAST,""));
+                db.prefs.getString(LAST,""),db.prefs.getString(REPLAY,""));
         if (time==null) return;
-        DayReport report=new DayReport(db.focusDay(time),time);
-        apply(context,report,receiver==null?null:receiver.goAsync(),false);
+        LocalDate date=DayReport.latestDate(time);
+        DayReport report=DayReport.restore(db.prefs.getString(SNAPSHOT,""),date);
+        if (report==null) {
+            // Also covers an upgrade from 2.3, or a phone that was off at 10 PM.
+            LocalDateTime evening=date.atTime(DayReport.AT);
+            report=new DayReport(db.focusDay(evening),evening);
+            db.prefs.edit().putString(SNAPSHOT,report.snapshot()).apply();
+        }
+        apply(context,report,receiver==null?null:receiver.goAsync(),time);
     }
 
     @SuppressWarnings("deprecation")
@@ -69,7 +78,8 @@ final class ReportWallpaper {
         }
     }
 
-    private static void apply(Context c,DayReport report,BroadcastReceiver.PendingResult pending,boolean manual) {
+    private static void apply(Context c,DayReport report,BroadcastReceiver.PendingResult pending,LocalDateTime scheduled) {
+        boolean manual=scheduled==null;
         Context app=c.getApplicationContext();
         if (busy) {
             if (pending!=null) pending.finish();
@@ -82,12 +92,19 @@ final class ReportWallpaper {
             MAIN.post(()->{
                 try {
                     Store db=Store.get(app);
-                    String date=report.at.format(DateTimeFormatter.ofPattern("d MMM, h:mm a",Locale.ENGLISH));
-                    String status=success?"Last applied · "+date:"Couldn’t change the lock screen. Try Apply now or check your phone’s wallpaper settings.";
+                    DateTimeFormatter stamp=DateTimeFormatter.ofPattern("d MMM, h:mm a",Locale.ENGLISH);
+                    boolean replay=!manual && scheduled.toLocalTime().equals(DayReport.REAPPLY);
+                    String status=success?(replay?"Reapplied · ":"Last applied · ")+LocalDateTime.now().format(stamp)
+                            +"\nReport · "+report.at.format(stamp)
+                            :"Couldn’t change the lock screen. Try Apply now or check your phone’s wallpaper settings.";
                     SharedPreferences.Editor e=db.prefs.edit().putString(STATUS,status);
-                    if (!manual || success) {
-                        // A manual test before 10 PM never consumes tonight's scheduled update.
-                        e.putString(LAST,DayReport.latestDate(report.at).toString());
+                    if (db.prefs.contains(FIRST) && db.focus()) {
+                        // A daytime preview never replaces the saved evening or claims a scheduled slot.
+                        if (!manual || (success && !report.at.toLocalTime().isBefore(DayReport.AT))) {
+                            String date=report.at.toLocalDate().toString();
+                            e.putString(LAST,date).putString(SNAPSHOT,report.snapshot());
+                            if (replay) e.putString(REPLAY,date);
+                        }
                     }
                     e.apply();
                     if (manual) Toast.makeText(app,success?"Lock screen updated":status,Toast.LENGTH_LONG).show();
@@ -104,19 +121,19 @@ final class ReportWallpaper {
         SharedPreferences prefs=a.db.prefs;
         LinearLayout card=a.card(12);
         a.add(card,a.label("LOCK SCREEN",MINT),0);
-        CheckBox enabled=a.check("Daily wallpaper at 10 PM",prefs.contains(FIRST));
+        CheckBox enabled=a.check("10 PM report + 9 AM refresh",prefs.contains(FIRST));
         enabled.setOnCheckedChangeListener((v,state)->{
             if (state) {
                 prefs.edit().putString(FIRST,DayReport.firstDate(LocalDateTime.now()).toString()).apply();
-                a.toast("The next 10 PM report will replace your lock screen.");
+                a.toast("Your next 10 PM report will return at 9 AM.");
                 Reminders.sync(a);
             } else {
-                prefs.edit().remove(FIRST).apply();
+                prefs.edit().remove(FIRST).remove(SNAPSHOT).remove(LAST).remove(REPLAY).apply();
                 a.toast("Updates stopped. Your current wallpaper stays in place.");
             }
         });
         a.add(card,enabled,6);
-        a.add(card,a.text("Replace your lock screen with your goal and hourly totals until the next 10 PM update. Anyone can see them. Notes stay private.",14,SUB,false),5);
+        a.add(card,a.text("Show your goal and totals on the lock screen at 10 PM. The same report returns at 9 AM, even after a restart. Anyone can see the report. Notes stay private.",14,SUB,false),5);
         a.add(card,a.secondary("Preview & test wallpaper",()->preview(a)),13);
         String status=prefs.getString(STATUS,"");
         if (!status.isEmpty()) a.add(card,a.text(status,13,SUB,false),8);
@@ -139,6 +156,6 @@ final class ReportWallpaper {
         scroller.addView(box);
         new AlertDialog.Builder(a).setTitle("Today so far").setView(scroller)
                 .setNegativeButton("Cancel",null).setPositiveButton("Apply now",(dlg,which)->
-                        apply(a,report,null,true)).show();
+                        apply(a,report,null,null)).show();
     }
 }

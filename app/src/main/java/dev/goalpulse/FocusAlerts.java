@@ -25,12 +25,15 @@ final class FocusAlerts {
         manager.cancel(ALERT_ID);
     }
 
-    private static PendingIntent open(Context c,FocusDay d,int hour,boolean missed) {
-        Intent intent=new Intent(c,MainActivity.class).setAction(OPEN)
+    static Intent entry(Context c,FocusDay d,int hour,boolean missed) {
+        return new Intent(c,MainActivity.class).setAction(OPEN)
                 .setData(Uri.parse("goalpulse://hour/"+d.date+"/"+hour+"/"+missed))
                 .putExtra("day",d.date.toString()).putExtra("hour",hour).putExtra("missed",missed)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        return PendingIntent.getActivity(c,0,intent,PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+    private static PendingIntent open(Context c,FocusDay d,int hour,boolean missed) {
+        return PendingIntent.getActivity(c,0,entry(c,d,hour,missed),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
     private static Notification.Action action(String title,PendingIntent intent) {
         return new Notification.Action.Builder(null,title,intent).build();
@@ -72,7 +75,8 @@ final class FocusAlerts {
         if (report || d.pending) {
             // Retrying updates the same notification ID. A catch-up edit or settings
             // change can refresh the content but must not sound a second time.
-            String signature=plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt;
+            boolean urgent=MissedFloat.due(db,d);
+            String signature=urgent+" "+plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt;
             if(plan.alert || (!signature.equals(db.prefs.getString("lastAlert","")) && showing(manager))) {
                 long untilNextHour=Duration.between(now,FocusDay.next(now)).toMillis();
                 Notification.Builder b=card(c,Reminders.CHANNEL,latest,
@@ -80,8 +84,9 @@ final class FocusAlerts {
                         .setCategory(Notification.CATEGORY_REMINDER)
                         .setContentTitle(plan.title()).setContentText(plan.body())
                         .setStyle(new Notification.BigTextStyle().bigText(plan.expanded()))
-                        .setOngoing(plan.ongoing).setAutoCancel(!report && !plan.ongoing)
+                        .setOngoing(plan.ongoing || urgent).setAutoCancel(!report && !plan.ongoing && !urgent)
                         .setOnlyAlertOnce(!plan.alert);
+                if (urgent) b.setSubText(d.missed+" missed");
                 if (d.pending) b.addAction(action("Log "+FocusDay.time(d.hour),latest));
                 if (d.missed>0) b.addAction(action("Missed ("+d.missed+")",earlier));
                 send(manager,ALERT_ID,b);

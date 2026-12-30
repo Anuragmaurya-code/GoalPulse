@@ -92,9 +92,11 @@ final class Reminders {
             }
             if (active) FocusAlerts.sync(c,db,now,plan);
             else FocusAlerts.clear(c);
+            MissedFloat.sync(c);
             GoalWidget.refresh(c);
             return;
         }
+        MissedFloat.sync(c);
         if (db.prefs.getBoolean("runningFocus",false)) {
             FocusAlerts.clear(c);
             db.prefs.edit().putBoolean("runningFocus",false).apply();

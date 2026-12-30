@@ -243,6 +243,7 @@ final class FocusUi {
                 if (!db.saveHour(new FocusDay.Log(day,hour,picker.selected,goal,note.getText().toString().trim()))) {
                     a.toast("That day has ended. Today’s log is still open.");
                 }
+                if (previous==null) MissedFloat.saved(db,day,hour);
                 editor.dismiss();
                 a.changed();
             });

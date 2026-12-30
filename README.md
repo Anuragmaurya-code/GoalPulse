@@ -33,13 +33,22 @@ There are 17 check-ins every day, on the hour from 7 AM through 11 PM in the pho
 
 Android controls floating banners. They appear briefly on unlocked phones. GoalPulse requests an ongoing notification in the notification panel while an hour is open. Android 14 and later can let you swipe it away. A swipe does not log time or stop the next reminder. Power saving and deep sleep can delay or skip five-minute alerts, even with precise alarm access. See [Android notification behaviour](https://developer.android.com/develop/ui/compose/notifications) and [Doze limits](https://developer.android.com/training/monitoring-device-state/doze-standby).
 
+### Persistent floating reminder
+
+Open **Settings → Floating reminder → Allow display over other apps**. Choose GoalPulse on the Android permission screen and allow access. Keep notifications enabled. **Preview for 15 seconds** shows a sample without creating a log. Turn off **Float after 6 missed check-ins** to disable the overlay.
+
+- Only earlier, unlogged hours count as missed. With all entries blank, noon has five missed check-ins and one current check-in. The floating reminder starts at 1 PM with six missed.
+- The reminder shows the missed count, your companion and the current check-in time. Drag it to move it. Tap to log. Inside GoalPulse it docks at the top to keep the editor usable. Cancelling leaves it active.
+- Saving the current hour or filling any blank hour clears the floating reminder for this hour. The next hour checks the count again. Five-minute alerts for the current hour still follow their own setting. Midnight clears the count.
+- This feature uses Android's optional **Display over other apps** access. The small window handles touches only on the reminder. It never reads the underlying screen. It hides on lock and may be hidden by Android or by protected apps. The ordinary notification remains available without overlay access. Battery management or stopping the app can interrupt the overlay. The next alarm or launch checks again.
+
 ## Lock screen report
 
-In **Settings → Preview & test wallpaper**, preview today's progress without changing anything. **Apply now** replaces your lock screen once. Enable **Daily wallpaper at 10 PM** for automatic updates in hourly focus. This is off by default. Only the lock screen is targeted. The report displays your goal, date, totals and a timeline. Anyone with the phone can see those details. Notes and activity names stay off the wallpaper.
+In **Settings → Preview & test wallpaper**, preview today's progress without changing anything. **Apply now** replaces your lock screen once. Enable **10 PM report + 9 AM refresh** for automatic updates in hourly focus. Existing daily wallpaper users get both times automatically. This is off by default. Only the lock screen is targeted. The report displays your goal, date, totals and a timeline. Anyone with the phone can see those details. Notes and activity names stay off the wallpaper.
 
-At 10 PM local time, GoalPulse captures the 16 elapsed check-ins from 6–7 AM through 9–10 PM. Four productive hours out of 16 show as 25%. Blank hours are unlogged, including the 10 PM entry if you have yet to save it. The snapshot stays in place across midnight until the next 10 PM update. For a later correction, apply a fresh preview. The 11 PM notification still covers the full day.
+At 10 PM local time, GoalPulse captures the 16 elapsed check-ins from 6–7 AM through 9–10 PM. Four productive hours out of 16 show as 25%. Blank hours are unlogged, including the 10 PM entry if you have yet to save it. At 9 AM the following day, the same dated report is applied again. Local changes to the goal or log leave the saved snapshot intact. Applying a corrected preview after 10 PM updates the copy used at 9 AM. A daytime preview leaves the next scheduled update intact. The 11 PM notification still covers the full day.
 
-If the phone is off or asleep, the next wake or app launch can catch up the latest due report. Android or a managed device can restrict wallpaper changes. Turning off automatic updates leaves the current wallpaper in place. To restore an earlier image, select it in your phone's wallpaper settings.
+If the phone is off or asleep, the next wake or app launch can catch up the latest due report. On an upgrade with no saved snapshot, the first refresh reconstructs the prior 10 PM report from local logs. Android or a managed device can restrict wallpaper changes. Turning off automatic updates leaves the current wallpaper in place. To restore an earlier image, select it in your phone's wallpaper settings.
 
 ## Widget
 
@@ -73,7 +82,7 @@ Install over the existing signed app to retain data. **Do not uninstall first**.
 
 ## Reliability and privacy
 
-The app has no internet permission, login, analytics, ads or cloud sync. The SET_WALLPAPER permission is used only for the optional lock screen report. GoalPulse does not request your existing wallpaper. The SQLite database is private to the app. Android backup is disabled. Uninstalling clears local history.
+The app has no internet permission, login, analytics, ads or cloud sync. SET_WALLPAPER is used only for the optional lock screen report. SYSTEM_ALERT_WINDOW is used only for the floating check-in reminder and its preview. GoalPulse does not request your existing wallpaper. The SQLite database is private to the app. Android backup is disabled. Uninstalling clears local history.
 
 AlarmManager schedules the next local alert with an inexact fallback. It reschedules after reboot and unlock, app updates and clock or time-zone changes. A delayed wake posts the current prompt instead of sending a backlog. The timeline keeps earlier gaps available. On POCO and Xiaomi devices, if alerts arrive late, check Background autostart and battery restrictions for GoalPulse. Reopen the app after a force stop.
 
@@ -99,7 +108,8 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 ### Device checks
 
 - Upgrade over 2.1.0 and verify existing activities. Add an activity, search for it again and check its totals after relaunch.
-- Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight and 10 PM the following day.
+- Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight, 9 AM and 10 PM the following day.
+- Test five and six missed hours, moving the overlay, opening and cancelling, a saved catch-up and the next hour. Check the settings switch and a device without overlay access.
 - Update from 2.0.0. Open the reminder, cancel the editor, and check that the reminder stays active. At the next five-minute boundary the same card should show a new message. Save the current entry and verify there is no further alert until the next hour.
 - Turn off repeats and leave the progress card on. Check that the next alert is on the hour. Turn repeats back on with the progress card off and check that follow-ups work independently.
 - Upgrade over 1.2.0 with a saved check-in. Confirm that it remains in the separate journal.

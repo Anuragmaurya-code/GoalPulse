@@ -102,6 +102,14 @@ final class FocusDay {
         return now.withMinute(0).withSecond(0).withNano(0).plusHours(1);
     }
     String stamp() { return date+"/"+hour; }
+    // The current hour is due, never missed. A genuine catch-up buys the rest of this hour.
+    boolean needsFloat(String saved) {
+        if (!pending || missed<6) return false;
+        for (int h=FIRST;h<hour;h++)
+            if (entries[h]!=null && (stamp()+"/"+h).equals(saved)) return false;
+        return true;
+    }
+
     int latestOpen() {
         for (int h=hour;h>=FIRST;h--) if (entries[h]==null) return h;
         return -1;

@@ -272,17 +272,94 @@ public class Checks {
         eq(DayReport.firstDate(at(21,59)),MON);
         eq(DayReport.firstDate(ten),MON.plusDays(1));
         eq(DayReport.latestDate(at(15,10)),MON.minusDays(1));
-        eq(DayReport.due(ten,"",""),null);
-        eq(DayReport.due(at(21,59),mon,""),null);
-        eq(DayReport.due(ten,mon,""),ten);
-        eq(DayReport.due(at(22,45),mon,mon),null);
-        eq(DayReport.due(at(23,55),mon,yesterday),ten);
-        eq(DayReport.due(at(0,1).plusDays(1),mon,mon),null);
-        eq(DayReport.due(at(6,30).plusDays(1),mon,""),ten);
-        eq(DayReport.due(ten.plusDays(1),mon,mon),ten.plusDays(1));
+        eq(DayReport.due(ten,"","",""),null);
+        eq(DayReport.due(at(21,59),mon,"",""),null);
+        eq(DayReport.due(ten,mon,"",""),ten);
+        eq(DayReport.due(at(22,45),mon,mon,""),null);
+        eq(DayReport.due(at(23,55),mon,yesterday,""),ten);
+        eq(DayReport.due(at(0,1).plusDays(1),mon,mon,""),null);
+        eq(DayReport.due(at(6,30).plusDays(1),mon,"",""),ten);
+        eq(DayReport.due(ten.plusDays(1),mon,mon,""),ten.plusDays(1));
+        LocalDateTime nine=at(9,0).plusDays(1);
+        eq(DayReport.due(nine.minusNanos(1),mon,mon,""),null);
+        eq(DayReport.due(nine,mon,mon,""),nine);
+        eq(DayReport.due(nine,mon,mon,mon),null);
+        eq(DayReport.due(nine,"",mon,""),null);
+        eq(DayReport.due(nine,MON.plusDays(1).toString(),mon,""),null);
+        eq(DayReport.due(nine.plusHours(3),mon,"",""),nine);
+        eq(DayReport.due(nine.plusHours(3),mon,mon,mon),null);
+        eq(DayReport.due(nine.plusHours(13),mon,mon,mon),ten.plusDays(1));
+        eq(DayReport.due(nine,mon,MON.plusDays(1).toString(),""),null);
+        eq(DayReport.due(nine.plusDays(3),mon,mon,mon),nine.plusDays(3));
+        eq(DayReport.due(nine,mon,mon,yesterday),nine);
+        eq(DayReport.due(ten,mon,"",yesterday),ten);
+        eq(r.snapshot().contains("private note"),false);
+        eq(r.snapshot().contains("Mock Interview"),false);
+        eq(DayReport.restore("",MON),null);
+        eq(DayReport.restore("damaged\nsnapshot\ntext",MON),null);
+        eq(DayReport.restore(r.snapshot(),MON.plusDays(1)),null);
+        DayReport original=DayReport.restore(r.snapshot(),MON);
+        eq(original.goal,"Job switch");
+        eq(original.at,ten);
+        eq(original.percent,25);
+        eq(Arrays.equals(original.hours,r.hours),true);
+        ArrayList<FocusDay.Log> later=new ArrayList<>(entries);
+        later.add(entry(22,0));
+        DayReport changed=new DayReport(new FocusDay(ten,"Learn guitar",later),ten);
+        eq(changed.productive,5);
+        eq(original.productive,4);
+        eq(original.hours[15],DayReport.UNLOGGED);
+        eq(changed.hours[15],FocusDay.PRODUCTIVE);
+        eq(DayReport.restore(changed.snapshot(),MON).goal,"Learn guitar");
+        // Every five-minute wake for a full week, including midnight and the month boundary.
+        String last="",morning="";
+        int writes=0;
+        for (int m=0;m<7*1440;m+=5) {
+            LocalDateTime now=MON.atStartOfDay().plusMinutes(m);
+            LocalDateTime due=DayReport.due(now,mon,last,morning);
+            boolean refresh=now.getHour()==9 && !now.toLocalDate().equals(MON);
+            eq(due!=null,now.getMinute()==0 && (refresh || now.getHour()==22));
+            if (due==null) continue;
+            eq(due,now);
+            last=DayReport.latestDate(due).toString();
+            if (refresh) morning=last;
+            eq(DayReport.due(now,mon,last,morning),null);
+            writes++;
+        }
+        eq(writes,13);
+    }
+
+    static void checkFloating() {
+        List<FocusDay.Log> saved=new ArrayList<>();
+        for (int h=0;h<24;h++) {
+            FocusDay d=new FocusDay(at(h,59),"Job switch",saved);
+            eq(d.needsFloat(""),h>=13);
+            eq(d.needsFloat(d.stamp()+"/7"),h>=13); // A removed entry cannot dismiss the reminder.
+        }
+        FocusDay five=new FocusDay(at(12,59),"Goal",saved);
+        eq(five.open,6); eq(five.missed,5);
+        eq(five.needsFloat(""),false);
+        FocusDay six=new FocusDay(at(13,0),"Goal",saved);
+        eq(six.missed,6); eq(six.needsFloat(""),true);
+        saved.add(entry(7,5));
+        FocusDay caughtUp=new FocusDay(at(13,2),"Goal",saved);
+        eq(caughtUp.needsFloat(""),false);
+        FocusDay late=new FocusDay(at(17,3),"Goal",saved);
+        eq(late.needsFloat(""),true);
+        String checked=late.stamp()+"/7";
+        eq(late.needsFloat(checked),false);
+        eq(late.needsFloat(late.stamp()+"/8"),true);
+        eq(new FocusDay(at(18,0),"Goal",saved).needsFloat(checked),true);
+        saved.add(entry(17,2));
+        FocusDay current=new FocusDay(at(17,9),"Goal",saved);
+        eq(current.needsFloat(""),false);
+        eq(current.missed,9);
+        eq(new FocusDay(at(0,1).plusDays(1),"Goal",saved).needsFloat(""),false);
+        eq(new FocusDay(at(17,1).plusDays(1),"Goal",saved).needsFloat(checked),true);
     }
 
     public static void main(String[] args) {
+        checkFloating();
         checkFocus();
         checkRetries();
         checkVoldemort();

@@ -109,6 +109,7 @@ public final class MainActivity extends Ui {
     @Override protected void onPause() {
         root.removeCallbacks(hourChange);
         visible.clear();
+        MissedFloat.sync(this);
         super.onPause();
     }
     @Override protected void onNewIntent(Intent intent) {
@@ -151,6 +152,8 @@ public final class MainActivity extends Ui {
         else if (tab != 0) navigate(0);
         else moveTaskToBack(true);
     }
+    static boolean inFront() { return visible.get()!=null; }
+
     static void refreshIfVisible() {
         MainActivity a = visible.get();
         if (a != null && a.editor == null) a.render(true);
@@ -171,6 +174,7 @@ public final class MainActivity extends Ui {
         int y = preserve && scroll != null ? scroll.getScrollY() : 0;
         newPage();
         if (!db.started()) { if (db.focus()) focus.welcome(); else welcome(); return; }
+        MissedFloat.dock(this,focus);
         switch (tab) {
             case 1: journal(); break;
             case 2: widget(); break;
@@ -540,7 +544,10 @@ public final class MainActivity extends Ui {
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
         focus.settings();
-        if (db.focus()) ReportWallpaper.settings(this);
+        if (db.focus()) {
+            MissedFloat.settings(this);
+            ReportWallpaper.settings(this);
+        }
         boolean allowed = Reminders.allowed(this);
         boolean exact = Reminders.exact(this);
         setupBlock("Notifications", allowed ? "Enabled" : "Off",
@@ -569,7 +576,7 @@ public final class MainActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.3.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.4.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {
@@ -617,7 +624,7 @@ public final class MainActivity extends Ui {
         try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         catch (RuntimeException e) { toast("Open Settings → Apps → GoalPulse"); }
     }
-    private void openSettings(Intent intent) {
+    void openSettings(Intent intent) {
         try { startActivity(intent); } catch (RuntimeException e) { appSettings(); }
     }
 }
