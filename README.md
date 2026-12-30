@@ -52,6 +52,10 @@ At 10 PM local time, an ongoing notification opens the evening check-in. Write w
 
 ## Lock screen report
 
+During the day, the green panel shows **today’s goal**. Below it you’ll see **yesterday’s goal** and **what you completed**. The dates tell you which day each entry belongs to. Productive hours, the percentage and the hourly strip sit below the journal.
+
+When one goal is short, the other can use more lines. The layout reserves space above the goals for the clock and weather and below the report for notifications. A larger clock or an expanded notification can still cover part of the report.
+
 Enable **Settings → 10 PM report + 9 AM refresh** for automatic updates. Existing enabled installations keep this preference. **Preview & test wallpaper → Apply now** lets you test the lock screen without changing the schedule. The home wallpaper stays untouched.
 
 - At **10 PM**, the report shows today's plan and results alongside tomorrow's goal.
@@ -121,9 +125,9 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
+- Update over 2.6.0 with automatic reports enabled. Confirm the new layout appears, both goals and the result are intact, and the home wallpaper stays the same. Check a two-line goal, an empty day and a long entry in the preview.
 - Update from 2.5.3 with a pinned mood shortcut. Verify it opens the app with a fixed logo and the widget still reacts to check-ins.
 - Test an incomplete 10 PM check-in through midnight. Complete it after midnight, edit both dates, and confirm the 9 AM wallpaper uses the correct plan, outcome and new goal.
-
 - Upgrade over 2.1.0 and verify existing activities. Add an activity, search for it again and check its totals after relaunch.
 - Preview the wallpaper, then test Apply now on a test device. Check that the home wallpaper ID stays unchanged. Enable daily updates and check the lock wallpaper at 10 PM, midnight, 9 AM and 10 PM the following day.
 - Test five and six missed hours, moving the overlay, opening and cancelling, a saved catch-up and the next hour. Check the settings switch and a device without overlay access.

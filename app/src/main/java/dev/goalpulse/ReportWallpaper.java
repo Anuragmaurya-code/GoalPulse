@@ -59,7 +59,7 @@ final class ReportWallpaper {
         Store db=Store.get(context);
         if (!db.started() || !enabled(db)) return;
         LocalDateTime now=LocalDateTime.now();
-        String key=DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus();
+        String key="compact/"+DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus();
         if (key.equals(db.prefs.getString(SLOT,"")) || key.equals(inFlight)) return;
         DayReport data=report(db,now);
         inFlight=key;

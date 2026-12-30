@@ -247,6 +247,37 @@ public class Checks {
         eq(java.util.Collections.disjoint(jobs,other),true);
     }
 
+    static void checkReportLayout() {
+        for (int[] screen:new int[][]{{691,1536},{1220,2712},{1080,2400},{1080,1920},{484,1075},{1440,3200},{1080,2520}}) {
+            int width=screen[0], height=screen[1];
+            for (boolean hourly:new boolean[]{false,true}) {
+                ReportLayout frame=new ReportLayout(width,height,hourly);
+                eq(frame.left>=-0.01f,true);
+                eq(frame.top>=.31f*height-.01f,true);
+                eq(frame.top+ReportLayout.HEIGHT*frame.scale<=.59f*height+.01f,true);
+                if (width==691) {
+                    eq(frame.top>461,true); // weather under the lock clock
+                    eq(frame.top+ReportLayout.HEIGHT*frame.scale<930,true); // incoming call
+                }
+                // Cover both directions of the shared goal budget and a long result.
+                // The two labels and the footer must still fit with no spare space.
+                int budget=frame.textBudget;
+                for (int[] text:new int[][]{{68,56,49},{132,108,92},{175,budget-231,56},
+                        {44,budget-100,56},{budget-100,44,56},{102,101,budget-203}}) {
+                    ReportLayout.Rows row=frame.arrange(text[0],text[1],text[2]);
+                    eq(row.first>=55,true);
+                    eq(row.first+text[0]<row.cardBottom,true);
+                    eq(row.cardBottom+45<=row.plan,true);
+                    eq(row.plan+text[1]+45<=row.done,true);
+                    eq(row.done+text[2]<=row.stats,true);
+                    eq(row.stats+(hourly?129:0)<=ReportLayout.HEIGHT,true);
+                    if (text[0]+text[1]+text[2]==budget)
+                        eq(row.stats+(hourly?129:0),ReportLayout.HEIGHT);
+                }
+            }
+        }
+    }
+
     static void checkReport() {
         FocusDay.Choice custom=new FocusDay.Choice("  Mock   Interview  ",FocusDay.PRODUCTIVE);
         eq(custom.name,"Mock Interview");
@@ -394,6 +425,7 @@ public class Checks {
         checkRetries();
         checkVoldemort();
         checkReport();
+        checkReportLayout();
         Goal daily = Goal.sample(false), journal = Goal.sample(true);
         eq(daily.next(at(6,59), false), at(7,0));
         eq(daily.next(at(7,0), false), at(8,0));
