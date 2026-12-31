@@ -48,12 +48,15 @@ public final class PulseActivity extends Ui {
         }
     };
 
-    private void watchClock() {
+    void watchClock() {
         root.removeCallbacks(hourChange);
         if (db.started()) {
             LocalDateTime now=LocalDateTime.now();
             LocalDateTime hour=now.plusHours(1).withMinute(0).withSecond(0).withNano(0);
             LocalDateTime next=Reminders.earlier(hour,db.quietHours().nextChange(now));
+            ReviewPrompt test=EveningAlert.currentTest(db,now);
+            if (test!=null) next=Reminders.earlier(next,LocalDateTime.ofInstant(
+                    Instant.ofEpochMilli(test.testUntil),ZoneId.systemDefault()));
             root.postDelayed(hourChange,Duration.between(now,next).toMillis()+20L);
         }
     }
@@ -129,6 +132,11 @@ public final class PulseActivity extends Ui {
         Intent event = pendingOpen;
         pendingOpen = null;
         if (EveningAlert.OPEN.equals(event.getAction()) && db.started()) {
+            if (event.hasExtra(EveningAlert.TEST_UNTIL)) {
+                navigate(3);
+                daily.openTest(event.getLongExtra(EveningAlert.TEST_UNTIL,0));
+                return;
+            }
             LocalDate date=LocalDate.parse(event.getStringExtra("day"));
             navigate(0);
             daily.open(date);
@@ -565,6 +573,7 @@ public final class PulseActivity extends Ui {
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
         QuietSettings.settings(this);
+        daily.settings();
         focus.settings();
         if (db.focus()) MissedFloat.settings(this);
         ReportWallpaper.settings(this);
@@ -603,7 +612,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.7.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.7.1   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

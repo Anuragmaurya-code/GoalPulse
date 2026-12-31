@@ -1,7 +1,9 @@
 package dev.goalpulse;
 
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.WindowManager;
 import android.widget.EditText;
@@ -23,9 +25,49 @@ final class DailyUi {
     private AlertDialog dialog;
     private LocalDate editing;
     private boolean review;
+    private long testUntil;
     private EditText goal, result;
 
     DailyUi(PulseActivity a) { this.a=a; db=a.db; }
+
+    void settings() {
+        LocalDateTime now=LocalDateTime.now();
+        ReviewPrompt test=EveningAlert.currentTest(db,now);
+        LinearLayout box=a.card(12), head=a.row();
+        a.add(box,head,0);
+        a.flex(head,a.text("Evening check-in",19,TEXT,true));
+        a.put(head,a.label(test==null?"10 PM":"TEST ACTIVE",MINT),WRAP,WRAP,0,0);
+        if (test!=null) {
+            a.add(box,a.text("Try swiping the test away. It should stay or return quietly. Tap it and fill both fields to finish. Nothing is saved.",14,SUB,false),9);
+            a.add(box,a.secondary("Stop test",()->{
+                EveningAlert.stopTest(a,db,test.testUntil);
+                a.render(true);
+            }),12);
+        } else {
+            a.add(box,a.text("The reminder stays pending until you save today’s result and tomorrow’s goal.",14,SUB,false),9);
+            if (!Reminders.allowed(a)) {
+                a.add(box,a.secondary("Enable notifications",a::notificationSettings),12);
+            } else if (db.quietHours().muted(now)) {
+                a.add(box,a.text("You can test the reminder after quiet hours.",14,AMBER,false),10);
+            } else {
+                a.add(box,a.button("Test goal reminder",ACTIVE,MINT,()->{
+                    if (EveningAlert.startTest(a,db)) {
+                        a.watchClock();
+                        a.render(true);
+                        a.toast("Open your notifications and try swiping the test.");
+                    } else a.toast("Check notification access and quiet hours.");
+                }),12);
+                a.add(box,a.text("The test lasts up to 5 minutes and leaves your journal unchanged.",13,SUB,false),8);
+            }
+        }
+        if (Reminders.allowed(a) && EveningAlert.restoreBlocked(a)) {
+            a.add(box,a.text("Android has blocked the quiet return after a swipe.",14,AMBER,false),10);
+            a.add(box,a.link("Enable unfinished check-ins",()->a.openSettings(
+                    new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE,a.getPackageName())
+                            .putExtra(Settings.EXTRA_CHANNEL_ID,EveningAlert.QUIET))),4);
+        }
+    }
 
     void today(LocalDate day) {
         DailyEntry entry=db.daily(day);
@@ -87,29 +129,48 @@ final class DailyUi {
         edit(date,true,null);
     }
 
+    void openTest(long until) {
+        if (dialog!=null && dialog.isShowing()) return;
+        ReviewPrompt test=EveningAlert.currentTest(db,LocalDateTime.now());
+        if (test==null || test.testUntil!=until) {
+            a.toast("That test has ended.");
+            return;
+        }
+        edit(test.day,true,null,until);
+    }
+
     void keep(Bundle state) {
         if (dialog==null || !dialog.isShowing()) return;
         state.putString("dailyDate",editing.toString());
         state.putBoolean("dailyReview",review);
+        state.putLong(EveningAlert.TEST_UNTIL,testUntil);
         state.putString("dailyGoal",goal.getText().toString());
         state.putString("dailyResult",result.getText().toString());
     }
 
     void restore(Bundle state) {
         if (state.containsKey("dailyDate"))
-            edit(LocalDate.parse(state.getString("dailyDate")),state.getBoolean("dailyReview"),state);
+            edit(LocalDate.parse(state.getString("dailyDate")),state.getBoolean("dailyReview"),state,
+                    state.getLong(EveningAlert.TEST_UNTIL,0));
     }
 
     private void edit(LocalDate date,boolean evening,Bundle state) {
+        edit(date,evening,state,0);
+    }
+
+    private void edit(LocalDate date,boolean evening,Bundle state,long until) {
         editing=date;
         review=evening;
-        DailyEntry day=db.daily(date);
-        DailyEntry target=evening?db.daily(date.plusDays(1)):day;
+        testUntil=until;
+        boolean testing=until!=0;
+        DailyEntry day=testing?new DailyEntry(date,"",""):db.daily(date);
+        DailyEntry target=testing?new DailyEntry(date.plusDays(1),"",""):evening?db.daily(date.plusDays(1)):day;
         boolean future=date.isAfter(LocalDate.now());
         LinearLayout box=a.col();
         a.pad(box,21,16);
-        a.add(box,a.label(date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),0);
+        a.add(box,a.label(testing?"TEST   /   PRACTICE ONLY":date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),0);
         a.add(box,a.text(evening?"Evening check-in":"Daily goal",24,TEXT,true),7);
+        if (testing) a.add(box,a.text("Try both fields. Your journal and wallpaper will stay unchanged.",14,SUB,false),8);
         if (evening && !day.goal.isEmpty()) {
             a.add(box,a.label("PLANNED",SUB),16);
             a.add(box,a.text(day.goal,16,TEXT,false),5);
@@ -120,12 +181,12 @@ final class DailyUi {
         a.add(box,a.label("GOAL   /   "+target.date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),17);
         a.add(box,goal,8);
         if (!evening && !future) completed(box,day.date);
-        if (ReportWallpaper.enabled(db))
+        if (!testing && ReportWallpaper.enabled(db))
             a.add(box,a.text("These entries appear on your lock screen. Keep private details in hourly notes.",13,SUB,false),12);
         ScrollView scroller=new ScrollView(a);
         scroller.addView(box);
         dialog=new AlertDialog.Builder(a).setView(scroller).setNegativeButton("Cancel",null)
-                .setPositiveButton(evening?"Save check-in":"Save",null).create();
+                .setPositiveButton(testing?"Finish test":evening?"Save check-in":"Save",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String plan=DailyEntry.clean(goal.getText().toString());
             String finished=DailyEntry.clean(result.getText().toString());
@@ -134,6 +195,13 @@ final class DailyUi {
             }
             if (plan.isEmpty() && (evening || !day.goal.isEmpty() || finished.isEmpty())) {
                 goal.setError("Write a goal"); goal.requestFocus(); return;
+            }
+            if (testing) {
+                EveningAlert.stopTest(a,db,until);
+                dialog.dismiss();
+                a.render(true);
+                a.toast("Test complete. Your journal is unchanged.");
+                return;
             }
             if (evening) db.saveReview(date,finished,plan);
             else db.saveDaily(new DailyEntry(date,plan,finished));

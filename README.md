@@ -60,7 +60,15 @@ At 10 PM local time, an ongoing notification opens the evening check-in. Write w
 
 - **Today → Set goal** or **Edit goal** lets you change the current day without renaming your main goal. The daily goal appears when logging an hour.
 - **Journal → Daily** groups plans and results by date and lets you edit them later. An unfinished evening still refers to its original date after midnight. If several evenings are pending, the latest appears first.
-- Android 14 and newer may allow swiping an ongoing notification while unlocked. The app schedules a quiet return after about a minute. Battery limits or denied access can delay or block delivery. The evening check-in is independent of five-minute hourly reminders.
+- The evening reminder stays pending until both fields are saved. It requests protection from **Clear all**. [Android 14 and newer](https://developer.android.com/about/versions/14/behavior-changes-all#non-dismissable-notifications) can still allow a swipe while unlocked. When Android reports a dismissal, GoalPulse checks the journal again and quietly restores an unfinished reminder. Quiet hours still apply. Android notification permissions and battery limits can affect delivery.
+
+### Test the 10 PM reminder now
+
+1. Open **Settings → Evening check-in → Test goal reminder** outside quiet hours.
+2. Open your notification panel and swipe **Test · Evening check-in**. It should stay or return quietly. If the quiet return is blocked, use **Enable unfinished check-ins** in the same settings card.
+3. Tap the notification. Cancel or leave one field blank to check that the reminder stays. Enter both practice answers and tap **Finish test** to clear it.
+
+The practice card has its own five-minute limit and **Stop test** button. It leaves real check-ins, the journal, wallpaper and 10 PM schedule unchanged. The regular **Test now** and **Test in 1 min** buttons still test hourly reminders.
 
 ## Lock screen report
 
@@ -137,6 +145,7 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
+- Upgrade from 2.7.0 and try the evening test. Swipe while unlocked, cancel the form, retry with one field and finish with both. Verify that a pending real review survives the practice session, returns after quiet hours and clears only when saved. Check the test also expires on its own.
 - Upgrade from 2.6.1 and check that quiet hours are Off. Pick Once for 7–9 AM. Verify that the reminder and progress cards disappear, the 9 AM check-in returns, and the setting turns Off. Try a Daily range across midnight and confirm that you can still log entries.
 
 - Update over 2.6.0 with automatic reports enabled. Confirm the new layout appears, both goals and the result are intact, and the home wallpaper stays the same. Check a two-line goal, an empty day and a long entry in the preview.

@@ -3,6 +3,8 @@ package dev.goalpulse;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -16,7 +18,17 @@ public final class ReminderReceiver extends BroadcastReceiver {
                             Instant.ofEpochMilli(due),ZoneId.systemDefault()))) Reminders.test(context);
             return;
         }
-        EveningAlert.dismissed(Store.get(context),intent);
+        if (EveningAlert.DISMISSED.equals(intent.getAction())) {
+            // Let System UI finish removing the old card. Hold the broadcast while we
+            // check for a concurrent save, without waiting for another alarm.
+            PendingResult pending=goAsync();
+            Context app=context.getApplicationContext();
+            new Handler(Looper.getMainLooper()).postDelayed(()->{
+                try { EveningAlert.dismissed(app,intent); }
+                finally { pending.finish(); }
+            },450L);
+            return;
+        }
         Reminders.action(context, intent);
         Reminders.sync(context);
         ReportWallpaper.check(context,this);

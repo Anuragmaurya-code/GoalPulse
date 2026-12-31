@@ -97,6 +97,43 @@ public class Checks {
                 last==null?0:last.slot,last==null?0:last.firstSlot,Companion.DOOM);
     }
 
+    static void checkReviewPrompts() {
+        LocalDateTime ten=at(22,0);
+        QuietHours off=QuietHours.select(QuietHours.OFF,420,540,ten);
+        QuietHours night=QuietHours.select(QuietHours.DAILY,1320,540,ten);
+        ReviewPrompt due=ReviewPrompt.pending(MON);
+        eq(ReviewPrompt.pending(null),null);
+        eq(due.testing(),false);
+        eq(due.key(),MON.toString());
+        eq(due.timeout(ten,off),0L);
+        eq(due.timeout(ten.minusMinutes(2),night),120000L);
+        eq(due.title(MON.plusDays(1)).contains("28 Dec"),true);
+        eq(due.detail(MON.plusDays(1)).contains("29 Dec"),true);
+        eq(due.key().equals(ReviewPrompt.pending(MON.plusDays(1)).key()),false);
+
+        ReviewPrompt test=ReviewPrompt.startTest(ten,off);
+        eq(test.testing(),true);
+        eq(test.timeout(ten,off),300000L);
+        eq(test.key().equals(due.key()),false);
+        eq(ReviewPrompt.activeTest(ten,off,0),null);
+        eq(ReviewPrompt.activeTest(ten.minusSeconds(1),off,test.testUntil),null);
+        eq(ReviewPrompt.activeTest(ten,night,test.testUntil),null);
+        eq(ReviewPrompt.startTest(ten,night),null);
+        eq(ReviewPrompt.startTest(ten.plusSeconds(1),off).key().equals(test.key()),false);
+        for (int i=0;i<300;i++) {
+            LocalDateTime now=ten.plusSeconds(i);
+            ReviewPrompt retry=ReviewPrompt.activeTest(now,off,test.testUntil);
+            eq(retry.key(),test.key());
+            eq(retry.timeout(now,off),300000L-i*1000L);
+        }
+        eq(ReviewPrompt.activeTest(ten.plusMinutes(5),off,test.testUntil),null);
+        ReviewPrompt nearMute=ReviewPrompt.startTest(ten.minusMinutes(1),night);
+        eq(nearMute.timeout(ten.minusSeconds(1),night),1000L);
+        eq(ReviewPrompt.activeTest(ten,off,nearMute.testUntil),null);
+        ReviewPrompt late=ReviewPrompt.startTest(at(23,59),off);
+        eq(ReviewPrompt.activeTest(at(0,1).plusDays(1),off,late.testUntil).key(),late.key());
+    }
+
     static void checkQuietHours() {
         QuietHours off=QuietHours.select(QuietHours.OFF,QuietHours.DEFAULT_FROM,QuietHours.DEFAULT_UNTIL,at(8,0));
         eq(off.from,420); eq(off.until,540);
@@ -505,6 +542,7 @@ public class Checks {
         checkFocus();
         checkRetries();
         checkQuietHours();
+        checkReviewPrompts();
         checkVoldemort();
         checkReport();
         checkReportLayout();

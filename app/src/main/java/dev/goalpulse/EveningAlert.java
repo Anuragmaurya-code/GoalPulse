@@ -10,83 +10,125 @@ import android.net.Uri;
 import android.service.notification.StatusBarNotification;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 
-/** One persistent, dated prompt, independent of the hourly alert and its midnight reset. */
+/** A dated prompt independent of hourly reminders. Practice uses the same card with a separate ID. */
 final class EveningAlert {
     static final String OPEN="dev.goalpulse.REVIEW", DISMISSED="dev.goalpulse.REVIEW_DISMISSED";
-    private static final int ID=-23;
-    private static final String LAST="reviewNotified", RETRY="reviewRetry", QUIET="review_restore";
+    static final String QUIET="review_restore", TEST_UNTIL="reviewTestUntil";
+    private static final int ID=-23, TEST_ID=-24;
+    private static final String LAST="reviewNotified";
     private static final int FLAGS=PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
-    private static final DateTimeFormatter DATE=DateTimeFormatter.ofPattern("d MMM",Locale.ENGLISH);
 
-    static void dismissed(Store db,Intent i) {
-        if (DISMISSED.equals(i.getAction()) && db.prefs.getString(LAST,"").equals(i.getStringExtra("day"))) {
-            // Newer Android versions allow swiping an ongoing card while unlocked.
-            db.prefs.edit().putLong(RETRY,System.currentTimeMillis()+60000L).apply();
-        }
+    static ReviewPrompt currentTest(Store db,LocalDateTime now) {
+        return ReviewPrompt.activeTest(now,db.quietHours(),db.prefs.getLong(TEST_UNTIL,0));
+    }
+
+    static boolean startTest(Context c,Store db) {
+        LocalDateTime now=LocalDateTime.now();
+        QuietHours quiet=db.quietHours();
+        ReviewPrompt test=ReviewPrompt.startTest(now,quiet);
+        if (test==null || !Reminders.allowed(c)) return false;
+        if (!post(c,test,now,quiet,true)) return false;
+        db.prefs.edit().putLong(TEST_UNTIL,test.testUntil).apply();
+        return true;
+    }
+
+    static void stopTest(Context c,Store db,long until) {
+        if (until==0 || db.prefs.getLong(TEST_UNTIL,0)!=until) return;
+        db.prefs.edit().remove(TEST_UNTIL).apply();
+        Reminders.cancel(c,TEST_ID);
+    }
+
+    // A swipe can arrive after a save, a different evening or a new test. Re-read state before
+    // posting and never let a test dismissal affect the real reminder, or vice versa.
+    static void dismissed(Context c,Intent event) {
+        Store db=Store.get(c);
+        LocalDateTime now=LocalDateTime.now();
+        QuietHours quiet=db.quietHours();
+        if (!db.started() || quiet.muted(now) || !Reminders.allowed(c)) return;
+        ReviewPrompt current=event.hasExtra(TEST_UNTIL) ? currentTest(db,now)
+                : ReviewPrompt.pending(db.pendingReview(now));
+        if (current!=null && current.key().equals(event.getStringExtra("day")))
+            post(c,current,now,quiet,false);
     }
 
     static LocalDateTime sync(Context c,Store db,LocalDateTime now,boolean allowed,QuietHours hours) {
         if (!db.started()) return null;
+        long until=db.prefs.getLong(TEST_UNTIL,0);
+        if (until!=0) {
+            ReviewPrompt test=ReviewPrompt.activeTest(now,hours,until);
+            if (test==null || !allowed) stopTest(c,db,until);
+            else post(c,test,now,hours,false);
+        }
         LocalDateTime next=DailyEntry.next(now);
         db.markReviewDue(now);
         LocalDate day=db.pendingReview(now);
-        NotificationManager manager=c.getSystemService(NotificationManager.class);
         if (day==null) {
-            manager.cancel(ID);
-            if (db.prefs.contains(RETRY)) db.prefs.edit().remove(RETRY).apply();
+            Reminders.cancel(c,ID);
             return next;
         }
         if (!allowed) {
-            if (hours.muted(now)) db.prefs.edit().putString(LAST,day.toString()).remove(RETRY).apply();
+            if (hours.muted(now)) db.prefs.edit().putString(LAST,day.toString()).apply();
             return next;
         }
         // Keep the review outstanding, but never sound a missed 10 PM alert at wake-up.
         boolean first=!day.toString().equals(db.prefs.getString(LAST,""))
                 && !hours.muted(day.atTime(DailyEntry.REVIEW));
-        long wait=db.prefs.getLong(RETRY,0)-System.currentTimeMillis();
-        if (!first && wait>0 && wait<=60000L)
-            return Reminders.earlier(next,now.plusNanos(wait*1000000L));
+        if (post(c,ReviewPrompt.pending(day),now,hours,first) && first)
+            db.prefs.edit().putString(LAST,day.toString()).apply();
+        return next;
+    }
 
-        boolean current=day.equals(now.toLocalDate());
-        String title=current?"How did today go?":"Finish your "+day.format(DATE)+" check-in";
-        String text=current?"Write what you completed and set tomorrow’s goal."
-                :"What did you complete on "+day.format(DATE)+"? Set your goal for "+day.plusDays(1).format(DATE)+".";
-        String signature=day+"/"+current+"/"+hours.nextChange(now);
-        boolean visible=false;
-        for(StatusBarNotification n:manager.getActiveNotifications()) {
-            if (n.getId()!=ID) continue;
-            visible=true;
-            if (signature.equals(n.getNotification().extras.getString("reviewKey"))) return next;
+    static boolean restoreBlocked(Context c) {
+        NotificationChannel ch=c.getSystemService(NotificationManager.class).getNotificationChannel(QUIET);
+        return ch!=null && ch.getImportance()==NotificationManager.IMPORTANCE_NONE;
+    }
+
+    private static boolean post(Context c,ReviewPrompt prompt,LocalDateTime now,QuietHours hours,boolean first) {
+        NotificationManager manager=c.getSystemService(NotificationManager.class);
+        int id=prompt.testing()?TEST_ID:ID;
+        LocalDate today=now.toLocalDate();
+        String signature="v3/"+prompt.key()+"/"+today+"/"+hours.nextChange(now);
+        for (StatusBarNotification n:manager.getActiveNotifications()) {
+            if (n.getId()==id && signature.equals(n.getNotification().extras.getString("reviewKey"))) return true;
         }
         String channel=Reminders.CHANNEL;
-        if (!first && !visible) {
+        if (!first) {
             NotificationChannel quiet=new NotificationChannel(QUIET,"Unfinished evening check-ins",NotificationManager.IMPORTANCE_LOW);
             quiet.setSound(null,null);
             manager.createNotificationChannel(quiet);
             channel=QUIET;
         }
-        Uri uri=Uri.parse("goalpulse://review/"+day);
+        Uri uri=Uri.parse("goalpulse://review/"+prompt.key());
         Intent open=new Intent(c,PulseActivity.class).setData(uri).setAction(OPEN)
-                .putExtra("day",day.toString()).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent tap=PendingIntent.getActivity(c,ID,open,FLAGS);
-        PendingIntent dismiss=PendingIntent.getBroadcast(c,ID,new Intent(c,ReminderReceiver.class)
-                .setData(uri).setAction(DISMISSED).putExtra("day",day.toString()),FLAGS);
+                .putExtra("day",prompt.day.toString()).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent remove=new Intent(c,ReminderReceiver.class).setData(uri).setAction(DISMISSED)
+                .putExtra("day",prompt.key());
+        if (prompt.testing()) {
+            open.putExtra(TEST_UNTIL,prompt.testUntil);
+            remove.putExtra(TEST_UNTIL,prompt.testUntil);
+        }
+        PendingIntent tap=PendingIntent.getActivity(c,id,open,FLAGS);
+        PendingIntent dismiss=PendingIntent.getBroadcast(c,id,remove,FLAGS);
+        String text=prompt.detail(today);
         Notification.Builder card=new Notification.Builder(c,channel)
+                // Otherwise Android can fold the prompt into an hourly summary whose
+                // tap launches the app instead of opening the two-field check-in.
+                .setGroup(prompt.testing()?"dev.goalpulse.REVIEW_TEST":"dev.goalpulse.EVENING")
                 .setSmallIcon(R.drawable.ic_check).setColor(Ui.MINT)
-                .setContentTitle(title).setContentText(text).setContentIntent(tap).setDeleteIntent(dismiss)
+                .setContentTitle(prompt.title(today)).setContentText(text).setContentIntent(tap).setDeleteIntent(dismiss)
                 .setCategory(Notification.CATEGORY_REMINDER).setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setOngoing(true)
                 .setAutoCancel(false).setOnlyAlertOnce(!first)
-                .addAction(new Notification.Action.Builder(null,"Write check-in",tap).build());
-        if (hours.nextChange(now)!=null) card.setTimeoutAfter(hours.limit(now,86400000L));
+                .addAction(new Notification.Action.Builder(null,prompt.testing()?"Try check-in":"Write check-in",tap).build());
+        long timeout=prompt.timeout(now,hours);
+        if (timeout>0) card.setTimeoutAfter(timeout);
         card.getExtras().putString("reviewKey",signature);
+        Notification notification=card.build();
+        notification.flags|=Notification.FLAG_NO_CLEAR;
         try {
-            manager.notify(ID,card.build());
-            db.prefs.edit().putString(LAST,day.toString()).remove(RETRY).apply();
-        } catch(SecurityException denied) { /* Notification access changed. Retry on the next sync. */ }
-        return next;
+            manager.notify(id,notification);
+            return true;
+        } catch(SecurityException denied) { return false; }
     }
 }
