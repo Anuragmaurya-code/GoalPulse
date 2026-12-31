@@ -22,6 +22,18 @@ There are 17 check-ins every day, on the hour from 7 AM through 11 PM in the pho
 - Open counts include this hour when it is due. A blank hour becomes missed when the next hour begins. A missed check-in never counts as a wasted hour.
 - Edit or remove today’s entries until midnight. After that the day starts fresh and saved hours stay in **Journal → Hourly log**. Future hours and past days are closed for entry.
 
+### Quiet hours
+
+Open **Settings → Quiet hours** and tap **From** and **Until** to pick local times. The suggested window is 7 AM to 9 AM. It starts **Off** on both new installs and upgrades. Editing the times alone keeps it off.
+
+- **Once** mutes the current window if it has started, or the next window if it has not. It then returns to Off. Pick this before bed for one late morning.
+- **Daily** repeats the window until you choose **Off**. An end time earlier than the start runs into the next day.
+- **Off** ends a mute immediately and keeps your chosen times for next time.
+
+A 7 AM to 9 AM mute skips the 7 AM and 8 AM alerts and their repeats. The 9 AM check-in runs as usual. The Today screen shows when the mute ends. You can still log muted hours, and empty hours still count as missed. GoalPulse never completes an entry for you.
+
+The mute covers progress cards, floating reminders, separate goals and the evening review. Unfinished reviews return quietly. The widget, journal and lock screen keep updating. Android battery limits may delay the first alert after quiet hours.
+
 ### Five-minute reminders
 
 **Settings → Repeat every 5 minutes** is on by default in hourly focus. Tap a reminder to open its check-in. Saving that hour stops its reminders. Just opening the editor, cancelling, or logging a different hour leaves it pending.
@@ -124,6 +136,8 @@ The checks exercise daily and interval resets, timing boundaries, late wake-ups,
 For layout regression checks, run `./tools/render-preview.sh` with ImageMagick installed. It checks all five styles at thirteen widths, including hidden titles, long names and three-digit counts. The desktop renders are written to `app/build/checks`. Android fonts and launcher spacing can differ.
 
 ### Device checks
+
+- Upgrade from 2.6.1 and check that quiet hours are Off. Pick Once for 7–9 AM. Verify that the reminder and progress cards disappear, the 9 AM check-in returns, and the setting turns Off. Try a Daily range across midnight and confirm that you can still log entries.
 
 - Update over 2.6.0 with automatic reports enabled. Confirm the new layout appears, both goals and the result are intact, and the home wallpaper stays the same. Check a two-line goal, an empty day and a long entry in the preview.
 - Update from 2.5.3 with a pinned mood shortcut. Verify it opens the app with a fixed logo and the widget still reacts to check-ins.

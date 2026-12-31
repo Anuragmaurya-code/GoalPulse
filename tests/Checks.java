@@ -97,6 +97,87 @@ public class Checks {
                 last==null?0:last.slot,last==null?0:last.firstSlot,Companion.DOOM);
     }
 
+    static void checkQuietHours() {
+        QuietHours off=QuietHours.select(QuietHours.OFF,QuietHours.DEFAULT_FROM,QuietHours.DEFAULT_UNTIL,at(8,0));
+        eq(off.from,420); eq(off.until,540);
+        eq(off.muted(at(7,0)),false);
+        eq(off.nextChange(at(7,0)),null);
+        eq(off.limit(at(6,59),180000),180000L);
+        QuietHours daily=QuietHours.select(QuietHours.DAILY,420,540,at(12,30));
+        eq(daily.nextChange(at(6,59)),at(7,0));
+        eq(daily.nextChange(at(7,0)),at(9,0));
+        eq(daily.nextChange(at(9,0)),at(7,0).plusDays(1));
+        eq(daily.limit(at(6,59),180000),60000L);
+        eq(daily.muted(at(7,0).minusNanos(1)),false);
+        eq(daily.muted(at(9,0).minusNanos(1)),true);
+        eq(daily.muted(at(9,0)),false);
+        QuietHours once=QuietHours.select(QuietHours.ONCE,420,540,at(23,0));
+        eq(once.nextChange(at(23,0)),at(7,0).plusDays(1));
+        eq(once.muted(at(7,0)),false);
+        eq(once.muted(at(7,0).plusDays(1)),true);
+        eq(once.modeAt(at(9,0).plusDays(1)),QuietHours.OFF);
+        eq(once.nextChange(at(9,0).plusDays(1)),null);
+        eq(once.muted(at(7,0).plusDays(2)),false);
+        eq(QuietHours.select(QuietHours.ONCE,420,540,at(8,23)).muted(at(8,23)),true);
+        QuietHours night=QuietHours.select(QuietHours.ONCE,22*60+15,6*60+35,at(2,30));
+        eq(night.onceDate,MON.minusDays(1));
+        eq(night.muted(at(22,15).minusDays(1)),true);
+        eq(night.nextChange(at(2,30)),at(6,35));
+        eq(night.muted(at(6,35)),false);
+        eq(night.muted(at(22,15)),false);
+        boolean rejected=false;
+        try { QuietHours.select(QuietHours.ONCE,420,420,at(8,0)); }
+        catch (IllegalArgumentException expected) { rejected=true; }
+        eq(rejected,true);
+
+        // Check every minute, including a midnight boundary and a one-minute window.
+        for (int[] times:new int[][]{{420,540},{0,1},{1439,0},{1280,366},{380,379},{468,562}}) {
+            int from=times[0],until=times[1];
+            QuietHours q=QuietHours.select(QuietHours.DAILY,from,until,at(0,0));
+            for (int i=0;i<1440;i++) {
+                LocalDateTime now=at(0,0).plusMinutes(i).plusSeconds(28);
+                boolean expected=Math.floorMod(i-from,1440)<Math.floorMod(until-from,1440);
+                eq(q.muted(now),expected);
+                LocalDateTime boundary=q.nextChange(now);
+                eq(boundary.isAfter(now),true);
+                eq(q.muted(boundary.minusNanos(1)),expected);
+                eq(q.muted(boundary),!expected);
+            }
+        }
+
+        Goal g=Goal.sample(true);
+        g.first=450; g.last=900;
+        eq(g.next(at(6,59),false,daily),at(9,30));
+        eq(g.shouldNotify(at(8,30),false,daily),false);
+        eq(g.shouldNotify(at(9,0),false,daily),false); // delayed 8:30 delivery
+        eq(g.shouldNotify(at(9,30),false,daily),true);
+        eq(g.shouldNotify(at(9,30),true,daily),false);
+        g.days=1; g.first=420; g.last=420;
+        eq(g.next(at(6,0),false,daily),null);
+        eq(g.next(at(6,0),false,off),at(7,0));
+        eq(g.next(at(8,0),false,QuietHours.select(QuietHours.ONCE,420,540,at(8,0))),at(7,0).plusDays(7));
+        for (boolean repeat:new boolean[]{false,true}) {
+            List<FocusDay.Log> saved=new ArrayList<>();
+            FocusReminder previous=null;
+            int sounds=0;
+            for (int minute=420;minute<600;minute++) {
+                LocalDateTime now=at(0,0).plusMinutes(minute);
+                if (!daily.muted(now)) {
+                    FocusReminder active=reminder(now,saved,repeat,previous);
+                    if (minute==540) {
+                        eq(active.alert,true); eq(active.attempt,0);
+                        eq(active.day.missed,2);
+                        eq(active.day.hour,9);
+                    }
+                    if (active.alert) sounds++;
+                    previous=active;
+                }
+            }
+            eq(sounds,repeat?12:1);
+            eq(FocusDay.available(MON,7,at(9,0)),true);
+        }
+    }
+
     static void checkRetries() {
         List<FocusDay.Log> saved=new ArrayList<>();
         for (boolean repeat:new boolean[]{false,true}) {
@@ -423,6 +504,7 @@ public class Checks {
         checkFloating();
         checkFocus();
         checkRetries();
+        checkQuietHours();
         checkVoldemort();
         checkReport();
         checkReportLayout();

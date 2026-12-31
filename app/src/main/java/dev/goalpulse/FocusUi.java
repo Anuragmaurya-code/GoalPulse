@@ -70,8 +70,10 @@ final class FocusUi {
     }
 
     void today() {
-        FocusDay day=db.focusDay(LocalDateTime.now());
+        LocalDateTime now=LocalDateTime.now();
+        FocusDay day=db.focusDay(now);
         a.heading(day.date.format(DAY).toUpperCase(Locale.ENGLISH),day.goal);
+        QuietSettings.status(a,now);
         LinearLayout hero=a.card(14);
         LinearLayout top=a.row();
         a.add(hero,top,0);

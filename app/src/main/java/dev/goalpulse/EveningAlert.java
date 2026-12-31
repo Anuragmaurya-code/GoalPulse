@@ -28,7 +28,7 @@ final class EveningAlert {
         }
     }
 
-    static LocalDateTime sync(Context c,Store db,LocalDateTime now,boolean allowed) {
+    static LocalDateTime sync(Context c,Store db,LocalDateTime now,boolean allowed,QuietHours hours) {
         if (!db.started()) return null;
         LocalDateTime next=DailyEntry.next(now);
         db.markReviewDue(now);
@@ -39,8 +39,13 @@ final class EveningAlert {
             if (db.prefs.contains(RETRY)) db.prefs.edit().remove(RETRY).apply();
             return next;
         }
-        if (!allowed) return next;
-        boolean first=!day.toString().equals(db.prefs.getString(LAST,""));
+        if (!allowed) {
+            if (hours.muted(now)) db.prefs.edit().putString(LAST,day.toString()).remove(RETRY).apply();
+            return next;
+        }
+        // Keep the review outstanding, but never sound a missed 10 PM alert at wake-up.
+        boolean first=!day.toString().equals(db.prefs.getString(LAST,""))
+                && !hours.muted(day.atTime(DailyEntry.REVIEW));
         long wait=db.prefs.getLong(RETRY,0)-System.currentTimeMillis();
         if (!first && wait>0 && wait<=60000L)
             return Reminders.earlier(next,now.plusNanos(wait*1000000L));
@@ -49,7 +54,7 @@ final class EveningAlert {
         String title=current?"How did today go?":"Finish your "+day.format(DATE)+" check-in";
         String text=current?"Write what you completed and set tomorrow’s goal."
                 :"What did you complete on "+day.format(DATE)+"? Set your goal for "+day.plusDays(1).format(DATE)+".";
-        String signature=day+"/"+current;
+        String signature=day+"/"+current+"/"+hours.nextChange(now);
         boolean visible=false;
         for(StatusBarNotification n:manager.getActiveNotifications()) {
             if (n.getId()!=ID) continue;
@@ -76,6 +81,7 @@ final class EveningAlert {
                 .setStyle(new Notification.BigTextStyle().bigText(text)).setOngoing(true)
                 .setAutoCancel(false).setOnlyAlertOnce(!first)
                 .addAction(new Notification.Action.Builder(null,"Write check-in",tap).build());
+        if (hours.nextChange(now)!=null) card.setTimeoutAfter(hours.limit(now,86400000L));
         card.getExtras().putString("reviewKey",signature);
         try {
             manager.notify(ID,card.build());

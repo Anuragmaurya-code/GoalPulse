@@ -17,6 +17,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.lang.ref.WeakReference;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -51,8 +52,9 @@ public final class PulseActivity extends Ui {
         root.removeCallbacks(hourChange);
         if (db.started()) {
             LocalDateTime now=LocalDateTime.now();
-            long elapsed=(now.getMinute()*60L+now.getSecond())*1000+now.getNano()/1000000;
-            root.postDelayed(hourChange,3600020L-elapsed);
+            LocalDateTime hour=now.plusHours(1).withMinute(0).withSecond(0).withNano(0);
+            LocalDateTime next=Reminders.earlier(hour,db.quietHours().nextChange(now));
+            root.postDelayed(hourChange,Duration.between(now,next).toMillis()+20L);
         }
     }
 
@@ -178,6 +180,7 @@ public final class PulseActivity extends Ui {
         render(false);
     }
     void changed() {
+        watchClock();
         Reminders.sync(this);
         render(true);
     }
@@ -255,6 +258,7 @@ public final class PulseActivity extends Ui {
 
     private void today() {
         LocalDateTime now = LocalDateTime.now();
+        QuietHours quiet=db.quietHours();
         List<Goal> all = db.goals();
         int count = 0, checked = 0;
         LocalDateTime upcoming = null;
@@ -266,7 +270,7 @@ public final class PulseActivity extends Ui {
                 count++;
                 if (done) checked++;
             }
-            LocalDateTime next = g.next(now, done);
+            LocalDateTime next = g.next(now, done,quiet);
             if (next != null && (upcoming == null || next.isBefore(upcoming))) {
                 upcoming = next;
                 nextGoal = g;
@@ -274,6 +278,7 @@ public final class PulseActivity extends Ui {
             } else if (next != null && next.equals(upcoming)) simultaneous++;
         }
         heading(now.format(DAY).toUpperCase(Locale.ENGLISH), "Today");
+        QuietSettings.status(this,now);
         daily.today(now.toLocalDate());
         if (!all.isEmpty()) {
             LinearLayout hero = col();
@@ -559,6 +564,7 @@ public final class PulseActivity extends Ui {
         flex(style,text("Widget style",16,TEXT,true));
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
+        QuietSettings.settings(this);
         focus.settings();
         if (db.focus()) MissedFloat.settings(this);
         ReportWallpaper.settings(this);
@@ -570,9 +576,16 @@ public final class PulseActivity extends Ui {
         if (allowed) {
             LinearLayout tests = row();
             add(body, tests, 10);
-            flex(tests, secondary("Test now", () -> Reminders.test(this)));
+            flex(tests, secondary("Test now", () -> {
+                if (db.quietHours().muted(LocalDateTime.now())) toast("Quiet hours are on.");
+                else Reminders.test(this);
+            }));
             gap(tests, 7);
             flex(tests, secondary("Test in 1 min", () -> {
+                if (db.quietHours().muted(LocalDateTime.now().plusMinutes(1))) {
+                    toast("That test would fall during quiet hours.");
+                    return;
+                }
                 Reminders.testInOneMinute(this);
                 toast(Reminders.exact(this) ? "Lock your phone. A test is due in one minute."
                         : "Test scheduled. Approximate timing may delay it.");
@@ -590,7 +603,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.6.1   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.7.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

@@ -79,20 +79,28 @@ final class Reminders {
         Context c = context.getApplicationContext();
         Store db = Store.get(c);
         channel(c);
-        boolean notify = allowed(c);
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime evening=EveningAlert.sync(c,db,now,notify);
-        if (db.started() && ReportWallpaper.enabled(db)) evening=earlier(evening,DayReport.next(now));
+        QuietHours quiet=db.quietHours();
+        boolean muted=quiet.muted(now);
+        boolean notify=!muted && allowed(c);
+        // Clear GoalPulse's existing cards, including progress and delayed tests.
+        // Journal dates, wallpaper refreshes and widgets keep running while muted.
+        if (muted) c.getSystemService(NotificationManager.class).cancelAll();
+        LocalDateTime wake=EveningAlert.sync(c,db,now,notify,quiet);
+        if (db.started()) {
+            wake=earlier(wake,quiet.nextChange(now));
+            if (ReportWallpaper.enabled(db)) wake=earlier(wake,DayReport.next(now));
+        }
         if (db.focus()) {
             boolean active=db.started() && notify && now.getHour()>=FocusDay.FIRST;
             FocusReminder plan=active?FocusAlerts.plan(db,now,db.focusDay(now)):null;
-            LocalDateTime next=active?plan.next:FocusDay.next(now);
-            schedule(c,db.started()?earlier(next,evening):null);
+            LocalDateTime next=muted?null:active?plan.next:FocusDay.next(now);
+            schedule(c,db.started()?earlier(next,wake):null);
             if (!db.prefs.getBoolean("runningFocus",false) && db.started()) {
                 for (Goal g:db.goals()) cancel(c,g.id);
                 db.prefs.edit().putBoolean("runningFocus",true).apply();
             }
-            if (active) FocusAlerts.sync(c,db,now,plan);
+            if (active) FocusAlerts.sync(c,db,now,plan,quiet);
             else FocusAlerts.clear(c);
             MissedFloat.sync(c);
             GoalWidget.refresh(c);
@@ -110,11 +118,11 @@ final class Reminders {
             boolean done = db.done(g, now);
             if (g.sentThrough > Goal.stamp(now)) db.delivered(g, Goal.stamp(now) - 1);
             if (done || !g.active(now.toLocalDate())) cancel(c, g.id);
-            if (g.shouldNotify(now, done) && notify) post(c, g, now);
+            if (notify && g.shouldNotify(now,done,quiet)) post(c,g,now,quiet);
             if (g.latest(now) > g.sentThrough) db.delivered(g, g.latest(now));
-            next = earlier(next, g.next(now, done));
+            if (!muted) next=earlier(next,g.next(now,done,quiet));
         }
-        schedule(c, earlier(next,evening));
+        schedule(c, earlier(next,wake));
         GoalWidget.refresh(c);
     }
 
@@ -136,7 +144,7 @@ final class Reminders {
                 .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(false);
     }
 
-    private static void post(Context c, Goal g, LocalDateTime now) {
+    private static void post(Context c, Goal g, LocalDateTime now,QuietHours quiet) {
         String key = g.key(now);
         PendingIntent open = PendingIntent.getActivity(c, g.id,
                 intent(c, PulseActivity.class, OPEN, g, key)
@@ -167,8 +175,8 @@ final class Reminders {
         }
         if (g.journal) b.addAction(reply.build()).addAction(done.build());
         else b.addAction(done.build()).addAction(reply.build());
-        b.setTimeoutAfter(Math.max(1000L, Duration.between(now.atZone(ZoneId.systemDefault()),
-                now.toLocalDate().plusDays(1).atStartOfDay(ZoneId.systemDefault())).toMillis()));
+        b.setTimeoutAfter(quiet.limit(now,Math.max(1000L, Duration.between(now.atZone(ZoneId.systemDefault()),
+                now.toLocalDate().plusDays(1).atStartOfDay(ZoneId.systemDefault())).toMillis())));
         try { c.getSystemService(NotificationManager.class).notify(g.id, b.build()); }
         catch (SecurityException denied) { /* User disabled notifications while we were building. */ }
     }
@@ -219,14 +227,18 @@ final class Reminders {
     static void test(Context c) {
         if (!allowed(c)) return;
         Store db=Store.get(c);
+        QuietHours quiet=db.quietHours();
+        LocalDateTime now=LocalDateTime.now();
+        if (quiet.muted(now)) return;
         if (db.focus() || GoalWidget.style(db)==WidgetStyle.VOLDEMORT) {
-            FocusAlerts.test(c,db);
+            FocusAlerts.test(c,db,quiet.limit(now,180000L));
             return;
         }
         PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, PulseActivity.class), IMMUTABLE);
         try {
             c.getSystemService(NotificationManager.class).notify(-1, base(c, "GoalPulse",
-                    "Your test reminder arrived. Your goals are unchanged.", open).setTimeoutAfter(300000).build());
+                    "Your test reminder arrived. Your goals are unchanged.", open)
+                    .setTimeoutAfter(quiet.limit(now,300000L)).build());
         } catch (SecurityException denied) {
             // The user can re-enable notifications on Setup.
         }

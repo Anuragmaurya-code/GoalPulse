@@ -172,6 +172,18 @@ final class Store extends SQLiteOpenHelper {
 
     boolean focus() { return prefs.getBoolean("focusMode",true); }
     boolean started() { return prefs.getBoolean("started",false); }
+
+    QuietHours quietHours() {
+        return new QuietHours(prefs.getInt("quietMode",QuietHours.OFF),
+                prefs.getInt("quietFrom",QuietHours.DEFAULT_FROM),
+                prefs.getInt("quietUntil",QuietHours.DEFAULT_UNTIL),
+                LocalDate.ofEpochDay(prefs.getLong("quietDay",0)));
+    }
+
+    void saveQuietHours(QuietHours hours) {
+        prefs.edit().putInt("quietMode",hours.mode).putInt("quietFrom",hours.from)
+                .putInt("quietUntil",hours.until).putLong("quietDay",hours.onceDate.toEpochDay()).apply();
+    }
     String primary() { return prefs.getString("focusTitle","Job switch"); }
 
     private List<FocusDay.Log> logs(String suffix,String... args) {

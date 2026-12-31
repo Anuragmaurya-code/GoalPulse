@@ -50,17 +50,32 @@ final class Goal {
         return !done && minute(now) <= last && latest(now) > sentThrough;
     }
 
+    // A late alarm must not resurrect a slot that was due during quiet hours.
+    boolean shouldNotify(LocalDateTime now,boolean done,QuietHours quiet) {
+        return !quiet.muted(now) && shouldNotify(now,done)
+                && !quiet.muted(now.toLocalDate().atStartOfDay().plusMinutes(slot(now)));
+    }
+
     /** Skip the backlog after a late wake. The next reminder stays anchored to first. */
     LocalDateTime next(LocalDateTime now, boolean done) {
+        return next(now,done,null);
+    }
+
+    LocalDateTime next(LocalDateTime now,boolean done,QuietHours quiet) {
         if (!enabled || days == 0) return null;
-        for (int offset = 0; offset <= 7; offset++) {
+        // A one-off mute may skip the next occurrence of a weekly goal.
+        int horizon=quiet!=null && quiet.modeAt(now)==QuietHours.ONCE ? 14 : 7;
+        for (int offset = 0; offset <= horizon; offset++) {
             LocalDate d = now.toLocalDate().plusDays(offset);
             if (!active(d) || (offset == 0 && done && !journal)) continue;
             int m = first;
             if (offset == 0 && minute(now) >= first) {
                 m += ((minute(now) - first) / every + 1) * every;
             }
-            if (m <= last) return d.atStartOfDay().plusMinutes(m);
+            for (;m<=last;m+=every) {
+                LocalDateTime candidate=d.atStartOfDay().plusMinutes(m);
+                if (quiet==null || !quiet.muted(candidate)) return candidate;
+            }
         }
         return null;
     }

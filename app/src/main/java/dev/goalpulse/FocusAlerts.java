@@ -62,7 +62,7 @@ final class FocusAlerts {
                 GoalWidget.style(db).companion());
     }
 
-    static void sync(Context c,Store db,LocalDateTime now,FocusReminder plan) {
+    static void sync(Context c,Store db,LocalDateTime now,FocusReminder plan,QuietHours quiet) {
         NotificationManager manager=c.getSystemService(NotificationManager.class);
         FocusDay d=plan.day;
         boolean report=plan.report;
@@ -70,17 +70,17 @@ final class FocusAlerts {
         PendingIntent latest=open(c,d,current,false);
         PendingIntent earlier=open(c,d,-1,true);
         ZoneId zone=ZoneId.systemDefault();
-        long midnight=Math.max(1000L,Duration.between(now.atZone(zone),
-                d.date.plusDays(1).atStartOfDay(zone)).toMillis());
+        long expiry=quiet.limit(now,Math.max(1000L,Duration.between(now.atZone(zone),
+                d.date.plusDays(1).atStartOfDay(zone)).toMillis()));
         if (report || d.pending) {
             // Retrying updates the same notification ID. A catch-up edit or settings
             // change can refresh the content but must not sound a second time.
             boolean urgent=MissedFloat.due(db,d);
-            String signature=urgent+" "+plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt;
+            String signature=urgent+" "+plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt+" "+quiet.nextChange(now);
             if(plan.alert || (!signature.equals(db.prefs.getString("lastAlert","")) && showing(manager))) {
                 long untilNextHour=Duration.between(now,FocusDay.next(now)).toMillis();
                 Notification.Builder b=card(c,Reminders.CHANNEL,latest,
-                        report?midnight:Math.max(1000L,untilNextHour),plan.companion,plan.face())
+                        report?expiry:Math.min(expiry,Math.max(1000L,untilNextHour)),plan.companion,plan.face())
                         .setCategory(Notification.CATEGORY_REMINDER)
                         .setContentTitle(plan.title()).setContentText(plan.body())
                         .setStyle(new Notification.BigTextStyle().bigText(plan.expanded()))
@@ -109,19 +109,21 @@ final class FocusAlerts {
         String summary=d.logged+"/"+d.due+" logged · "+d.missed+" missed";
         int badge=plan.companion.progressMood(d);
         String nudge=plan.companion==Companion.VOLDEMORT ? "\n"+Voldemort.nextStep(d) : "";
-        Notification.Builder progress=card(c,BOARD,next,midnight,plan.companion,badge)
+        String timing=quiet.muted(plan.next)?"Quiet hours from "+Goal.time(quiet.from)
+                +" to "+Goal.time(quiet.until):plan.nextLabel();
+        Notification.Builder progress=card(c,BOARD,next,expiry,plan.companion,badge)
                 .setCategory(Notification.CATEGORY_STATUS).setOnlyAlertOnce(true)
                 .setOngoing(true).setContentTitle(summary).setSubText(d.goal)
                 .setContentText(d.stats()).setProgress(d.due,d.logged,false)
                 .setStyle(new Notification.BigTextStyle().bigText(d.goal+" · "+plan.companion.lines[badge]+"\n"
                         +d.productive+" productive · "+d.personal+" personal · "+d.wasted+" wasted"+nudge
-                        +"\n"+plan.nextLabel()));
+                        +"\n"+timing));
         if (target>=0) progress.addAction(action("Log "+FocusDay.time(target),next));
         progress.addAction(action("Timeline",open(c,d,-1,false)));
         send(manager,BOARD_ID,progress);
     }
 
-    static void test(Context c,Store db) {
+    static void test(Context c,Store db,long expiry) {
         FocusDay day=db.focusDay(LocalDateTime.now());
         Companion companion=GoalWidget.style(db).companion();
         String key=companion==Companion.DOOM?"previewMood":"previewVoldemort";
@@ -131,7 +133,7 @@ final class FocusAlerts {
                 new Intent(c,PulseActivity.class),PendingIntent.FLAG_IMMUTABLE);
         String title=db.focus()?day.goal:companion.title;
         send(c.getSystemService(NotificationManager.class),-1,
-                card(c,Reminders.CHANNEL,tap,180000L,companion,mood)
+                card(c,Reminders.CHANNEL,tap,expiry,companion,mood)
                         .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true)
                         .setContentTitle(companion.alerts[mood]).setContentText(title+" · Test reminder")
                         .setStyle(new Notification.BigTextStyle().bigText("Test only · "+companion.lines[mood]

@@ -55,7 +55,8 @@ final class MissedFloat {
     }
 
     private static boolean allowed(Context c) {
-        return Settings.canDrawOverlays(c) && Reminders.allowed(c);
+        return !Store.get(c).quietHours().muted(LocalDateTime.now())
+                && Settings.canDrawOverlays(c) && Reminders.allowed(c);
     }
 
     private static FocusDay target(Context app) {
@@ -128,7 +129,9 @@ final class MissedFloat {
 
     private static void show(Context app,FocusDay day,boolean demo) {
         Companion companion=GoalWidget.style(Store.get(app)).companion();
-        String key=day.stamp()+"/"+day.missed+"/"+day.mood+"/"+companion+"/"+demo;
+        QuietHours quiet=Store.get(app).quietHours();
+        String key=day.stamp()+"/"+day.missed+"/"+day.mood+"/"+companion+"/"+demo
+                +"/"+quiet.nextChange(LocalDateTime.now());
         if (live!=null && live.key.equals(key) && live.chip.isAttachedToWindow()) return;
         remove();
         try {
@@ -137,8 +140,8 @@ final class MissedFloat {
             live=next;
             LocalDateTime now=LocalDateTime.now();
             // A visible window also reconciles at the hour boundary if an alarm is late.
-            next.chip.postDelayed(next.expire,demo?15000L:
-                    Math.max(1000L,Duration.between(now,FocusDay.next(now)).toMillis()+100));
+            long lifetime=demo?15000L:Math.max(1000L,Duration.between(now,FocusDay.next(now)).toMillis()+100);
+            next.chip.postDelayed(next.expire,quiet.limit(now,lifetime)+10L);
         } catch (RuntimeException denied) {
             remove();
             if (demo) Toast.makeText(app,"Check display over other apps access.",Toast.LENGTH_LONG).show();
@@ -283,6 +286,10 @@ final class MissedFloat {
         a.add(card,enabled,6);
         if (!Reminders.allowed(a)) a.add(card,a.link("Enable notifications",a::notificationSettings),3);
         else if (enabled.isChecked()) a.add(card,a.secondary("Preview for 15 seconds",()->{
+            if (a.db.quietHours().muted(LocalDateTime.now())) {
+                a.toast("Quiet hours are on.");
+                return;
+            }
             Context app=a.getApplicationContext();
             show(app,a.db.focusDay(LocalDateTime.now()),true);
             if (live!=null) listen(app,true);
