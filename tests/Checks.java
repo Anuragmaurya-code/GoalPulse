@@ -286,7 +286,20 @@ public class Checks {
         Companion wizard=WidgetStyle.VOLDEMORT.companion();
         eq(wizard,Companion.VOLDEMORT);
         eq(WidgetStyle.from("VOLDEMORT"),WidgetStyle.VOLDEMORT);
-        eq(WidgetStyle.from(null).companion(),Companion.DOOM);
+        eq(WidgetStyle.from(null).companion(),Companion.VOLDEMORT);
+        eq(WidgetStyle.from("DOOM"),WidgetStyle.DOOM);
+        eq(WidgetStyle.values()[0],WidgetStyle.VOLDEMORT);
+        eq(Voldemort.checklistMood(new Checklist("","",0)),0);
+        String[] progress={"0000","1000","1100","1110","1111"};
+        int[] moods={0,8,8,9,10};
+        for (int i=0;i<progress.length;i++) {
+            DailyEntry plan=new DailyEntry(MON,"One\nTwo\nThree\nFour","",progress[i],0,i);
+            eq(Voldemort.checklistMood(plan.tasks),moods[i]);
+            WidgetState w=WidgetState.tasks(plan,true,WidgetStyle.VOLDEMORT);
+            eq(w.mood,moods[i]);
+            eq(w.styled(WidgetStyle.DOOM).styled(WidgetStyle.VOLDEMORT).mood,moods[i]);
+            eq(w.canComplete(),i<4);
+        }
         for (WidgetStyle s:WidgetStyle.values())
             if (s!=WidgetStyle.VOLDEMORT) eq(s.companion(),Companion.DOOM);
         for (String[] bank:new String[][]{wizard.names,wizard.alerts,wizard.lines}) {
@@ -735,8 +748,8 @@ public class Checks {
             }
             eq(allFaces.size(),14);
         }
-        eq(WidgetStyle.from(null),WidgetStyle.DOOM);
-        eq(WidgetStyle.from("old_style"),WidgetStyle.DOOM);
+        eq(WidgetStyle.from(null),WidgetStyle.VOLDEMORT);
+        eq(WidgetStyle.from("old_style"),WidgetStyle.VOLDEMORT);
         for (WidgetStyle style : WidgetStyle.values()) {
             eq(WidgetStyle.from(style.name()),style);
             java.util.Set<String> messages=new java.util.HashSet<>();

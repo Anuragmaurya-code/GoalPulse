@@ -4,7 +4,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
+import android.content.Context;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.text.Layout;
@@ -28,10 +28,11 @@ final class ReportArt {
     private final TextPaint p=new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private ReportArt(Canvas canvas) { c=canvas; }
 
-    static Bitmap render(DayReport data,int width,int height) {
+    static Bitmap render(Context ctx,DayReport data,int width,int height) {
         Bitmap result=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(result);
         ReportLayout frame=new ReportLayout(width,height,data.hourly);
+        DarkLord.wallpaper(ctx,canvas,width,height,data.today.tasks);
         canvas.translate(frame.left,frame.top);
         canvas.scale(frame.scale,frame.scale);
         new ReportArt(canvas).paint(data,frame);
@@ -78,15 +79,8 @@ final class ReportArt {
     }
 
     private void paint(DayReport d,ReportLayout frame) {
-        c.drawColor(0xff040d0a);
-        p.setShader(new RadialGradient(894,12,1240,0xff103d2d,0x00062215,Shader.TileMode.CLAMP));
-        c.drawRect(-360,-1240,2140,1252,p);
-        p.setShader(null);
-        p.setColor(0x303b996e);
-        for(int x=0;x<1080;x+=36) for(int y=-1224;y<-36;y+=36) c.drawCircle(x,y,2,p);
-
         Checklist tasks=d.today.tasks;
-        int accent=tasks.complete()?GOLD:MAIN;
+        int accent=tasks.complete()?GOLD:DarkLord.JADE;
         header(d.today,accent);
         if (tasks.size()==0) {
             p.setColor(0x55215440);
@@ -113,18 +107,19 @@ final class ReportArt {
         Checklist list=today.tasks;
         String stamp=today.date.format(DATE).toUpperCase(Locale.ENGLISH);
         if (list.size()>0) stamp+="   /   "+list.done+" OF "+list.size()+" DONE";
-        text(stamp,LEFT,43,29,MONO,accent,697);
-        text(list.complete()?"Mission complete":"Today’s goals",LEFT-3,113,64,BOLD,
-                list.complete()?GOLD:WHITE,724);
+        text(stamp,LEFT,43,29,MONO,DarkLord.GOLD,697);
+        text(list.complete()?"Mission complete":"Today’s goals",LEFT-3,113,64,DarkLord.DISPLAY,
+                list.complete()?GOLD:DarkLord.IVORY,724);
         if (list.size()==0) return;
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(10);
-        p.setColor(0x325cd69a);
+        p.setStrokeWidth(9);
+        p.setColor(0x44458d79);
         c.drawCircle(916,70,58,p);
         p.setColor(accent);
         p.setStrokeCap(Paint.Cap.ROUND);
         c.drawArc(858,12,974,128,-90,360f*list.done/list.size(),false,p);
         p.setStyle(Paint.Style.FILL);
+        DarkLord.star(c,p,916,12,12,DarkLord.GOLD);
         p.setTextAlign(Paint.Align.CENTER);
         text(list.percent()+"%",916,82,34,BOLD,accent,105);
         p.setTextAlign(Paint.Align.LEFT);
@@ -152,14 +147,15 @@ final class ReportArt {
         boolean next=tasks.current==i, done=tasks.checked(i);
         float mid=top+h/2f;
         if (next) {
-            p.setShader(new LinearGradient(64,top,1016,top+h,0xff19583b,0xff103a2d,Shader.TileMode.CLAMP));
+            p.setShader(new LinearGradient(64,top,1016,top+h,0xff10543f,0xff0d2826,Shader.TileMode.CLAMP));
             c.drawRoundRect(66,top+3,1014,top+h-3,24,24,p);
             p.setShader(null);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(2);
-            p.setColor(0x8059d98d);
+            p.setColor(0x9988daba);
             c.drawRoundRect(67,top+4,1013,top+h-4,23,23,p);
             p.setStyle(Paint.Style.FILL);
+            DarkLord.star(c,p,67,mid,Math.min(18,h*.2f),DarkLord.GOLD);
         } else if (i!=tasks.size()-1 && i+1!=tasks.current) {
             p.setColor(0x273f996d);
             c.drawRect(LEFT,top+h-1,RIGHT,top+h+1,p);
@@ -168,7 +164,7 @@ final class ReportArt {
         String label=tasks.items.get(i);
         TextPaint ink=new TextPaint(Paint.ANTI_ALIAS_FLAG);
         ink.setTypeface(next?BOLD:BODY);
-        ink.setColor(done?0xff9bb8ac:next?0xffd9ffe3:WHITE);
+        ink.setColor(done?0xff9bb8ac:next?0xffedfff7:WHITE);
         ink.setStrikeThruText(done);
         int room=h-14;
         StaticLayout line;
@@ -197,9 +193,14 @@ final class ReportArt {
 
     private void history(DailyEntry yesterday,int y) {
         Checklist list=yesterday.tasks;
-        p.setColor(0x99132c23);
+        p.setColor(0xe60c211e);
         c.drawRoundRect(66,y,1014,y+252,28,28,p);
-        text("Yesterday",LEFT,y+52,42,BOLD,WHITE,470);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(1.8f);
+        p.setColor(0x554e8975);
+        c.drawRoundRect(66,y,1014,y+252,28,28,p);
+        p.setStyle(Paint.Style.FILL);
+        text("Yesterday",LEFT,y+52,42,DarkLord.DISPLAY,DarkLord.IVORY,470);
         String stamp=yesterday.date.format(DATE).toUpperCase(Locale.ENGLISH);
         right((list.size()==0?"":list.count()+"   /   ")+stamp,y+48,27,MONO,MUTED,424);
         if (list.size()==0) {
@@ -210,7 +211,7 @@ final class ReportArt {
         }
         p.setColor(0x44547a67);
         c.drawRect(539,y+85,541,y+224,p);
-        column(list.matching(true),LEFT,y,MAIN,true);
+        column(list.matching(true),LEFT,y,DarkLord.JADE,true);
         column(list.matching(false),571,y,CORAL,false);
     }
 

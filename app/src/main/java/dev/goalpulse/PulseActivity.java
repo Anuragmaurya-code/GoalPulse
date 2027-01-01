@@ -68,7 +68,7 @@ public final class PulseActivity extends Ui {
         daily=new DailyUi(this);
         showSeparate=!db.focus();
         root = col();
-        root.setBackgroundColor(BG);
+        root.setBackground(DarkLord.backdrop(this));
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -205,11 +205,11 @@ public final class PulseActivity extends Ui {
             default: if (db.focus()) focus.today(); else today();
         }
         LinearLayout nav = row();
-        nav.setBackgroundColor(0xff0c140f);
+        nav.setBackgroundColor(0xff0a1818);
         pad(nav, 3, 5);
         for (int i = 0; i < TABS.length; i++) {
             int dest = i;
-            int color = i == tab ? MINT : SUB;
+            int color = i == tab ? DarkLord.GOLD : SUB;
             LinearLayout item = col();
             item.setGravity(Gravity.CENTER);
             pad(item, 0, 8);
@@ -420,7 +420,7 @@ public final class PulseActivity extends Ui {
     }
 
     private void journal() {
-        heading("SAVED ON THIS PHONE", "Journal");
+        heading("SAVED ON THIS PHONE", "Journal",7);
         LinearLayout tabs=row();
         add(body,tabs,15);
         String[] labels={"Hourly log","Daily","Goals"};
@@ -473,7 +473,7 @@ public final class PulseActivity extends Ui {
 
     private void widget() {
         boolean placed = GoalWidget.placed(this);
-        heading("HOME SCREEN   /   2 × 1", "Widget style");
+        heading("HOME SCREEN   /   2 × 1", "Widget style",8);
         WidgetState state=GoalWidget.snapshot(db,db.goals(),LocalDateTime.now());
         LinearLayout grid = null;
         int usable = Math.min(dp(620),getResources().getDisplayMetrics().widthPixels - dp(36));
@@ -514,7 +514,7 @@ public final class PulseActivity extends Ui {
         String info;
         switch(state.style) {
             case VOLDEMORT: info=db.focus()
-                    ? "Voldemort joins Today and your reminders. Expect sarcasm, a next step and the occasional compliment."
+                    ? "The Dark Lord reacts to your progress. The full widget shows your next task. Resize to 1 × 1 for the portrait."
                     : "Voldemort adds a portrait and a nudge to each goal reminder. Your own message stays first.";
                 break;
             case KANYE: info="Short excerpts from Kanye West’s 2018 posts rotate with your goals."; break;
@@ -565,7 +565,7 @@ public final class PulseActivity extends Ui {
     }
 
     private void setup() {
-        heading("GOALPULSE", "Settings");
+        heading("GOALPULSE    /    DARK LORD", "Settings");
         LinearLayout style = row();
         pad(style,14,8);
         tap(style,ACTIVE,12,()->navigate(2));
@@ -612,7 +612,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.8.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.9.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

@@ -54,6 +54,10 @@ final class Voldemort {
         "Finish the deed.", "No more tricks.", "Time is mortal.", "Seal the deal."
     };
     private static final int[] GOAL_FACES={0,1,2,3,4,5,6,7,8,11,1,2,3,8};
+    static int checklistMood(Checklist tasks) {
+        return tasks.done==0 ? 0 : tasks.mood();
+    }
+
     static int goalFace(int slot) {
         if (slot==WidgetState.VICTORY) return 10;
         if (slot==WidgetState.CALM) return 11;

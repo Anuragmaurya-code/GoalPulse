@@ -16,9 +16,9 @@ import java.util.List;
 /** One provider, one source of truth for the live preview and every launcher placement. */
 public final class GoalWidget extends AppWidgetProvider {
     static final String OPEN = "dev.goalpulse.WIDGET_OPEN";
-    static final String STYLE = "widgetStyle";
+    static final String STYLE = "darkLordWidgetStyle";
     static WidgetStyle style(Store db) {
-        return WidgetStyle.from(db.prefs.getString(STYLE, WidgetStyle.DOOM.name()));
+        return WidgetStyle.from(db.prefs.getString(STYLE,null));
     }
 
     static final String SHOW_NAME = "widgetNames";

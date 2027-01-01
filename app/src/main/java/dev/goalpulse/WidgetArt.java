@@ -46,8 +46,9 @@ final class WidgetArt {
         float left = compact?22:37, max = w - side - left + (terminal ? -6 : 15);
         if (expressive) max-=22;
         if (state.checklist!=null) {
-            int tint=done?0xffffd17d:GREEN;
-            s.text(state.headline,left,64,fit(s,state.headline,max,50,true),true,tint);
+            boolean wizard=state.style==WidgetStyle.VOLDEMORT;
+            int tint=done?0xffffd17d:wizard?0xff79f2c2:GREEN;
+            s.text(state.headline,left,64,fit(s,state.headline,max,50,true),true,wizard?0xfff6d797:tint);
             float length=max-4;
             s.line(left,87,length,0,7,0x44d6f5e3);
             float completed=(state.total-state.remaining)/(float)state.total;
@@ -57,10 +58,11 @@ final class WidgetArt {
             if (state.canComplete()) {
                 float span=Math.min(max,w*.50f-left);
                 float font=fit(s,"Complete",span-41,36,true);
-                s.disc(left+13,239,14,tint);
-                s.line(left+7,239,5,5,3,0xff092116);
-                s.line(left+12,244,8,-10,3,0xff092116);
-                s.text("Complete",left+37,239+font*.34f,font,true,tint);
+                if (wizard) s.line(left+12,236,span-26,0,54,0xe0164638);
+                s.disc(left+13,236,14,tint);
+                s.line(left+7,236,5,5,3,0xff092116);
+                s.line(left+12,241,8,-10,3,0xff092116);
+                s.text("Complete",left+37,236+font*.34f,font,true,tint);
             }
             return;
         }

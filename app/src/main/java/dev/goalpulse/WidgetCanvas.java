@@ -16,10 +16,10 @@ import java.lang.ref.SoftReference;
 /** Only the small finished frame goes to the launcher. */
 final class WidgetCanvas implements WidgetArt.Surface {
     private static SoftReference<Bitmap> cache = new SoftReference<>(null);
-    private static SoftReference<Bitmap> wizardCache = new SoftReference<>(null);
     private final Context context;
     private final Canvas canvas;
     private final float width;
+    private boolean wizard, victory;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final Typeface HEAD = Typeface.create("sans-serif-black", Typeface.NORMAL);
     private static final Typeface BODY = Typeface.create("sans-serif-medium", Typeface.NORMAL);
@@ -39,39 +39,22 @@ final class WidgetCanvas implements WidgetArt.Surface {
         Canvas canvas = new Canvas(bmp);
         canvas.scale(h / 300f, h / 300f);
         float units = 300f * w / h;
-        WidgetArt.draw(new WidgetCanvas(c, canvas, units), state, units);
+        WidgetCanvas painter=new WidgetCanvas(c,canvas,units);
+        painter.wizard=state.style==WidgetStyle.VOLDEMORT;
+        painter.victory=state.checklist!=null && state.checklist.tasks.complete();
+        WidgetArt.draw(painter,state,units);
         return bmp;
     }
 
-    private static Bitmap wizardSheet(Context context) {
-        Bitmap sheet=wizardCache.get();
-        if (sheet==null) {
-            sheet=BitmapFactory.decodeResource(context.getResources(),R.drawable.voldemort);
-            wizardCache=new SoftReference<>(sheet);
-        }
-        return sheet;
-    }
-
-    private static Rect wizardBounds(int mood) {
-        int x=Voldemort.left(mood), y=Voldemort.top(mood);
-        return new Rect(x,y,x+Voldemort.SIZE,y+Voldemort.SIZE);
-    }
-
     static Bitmap roundPortrait(Context context, int mood) {
-        Bitmap tile = portrait(context, Companion.VOLDEMORT, mood);
-        int n = tile.getWidth();
-        Bitmap face = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
-        Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG);
-        brush.setShader(new android.graphics.BitmapShader(tile, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        new Canvas(face).drawCircle(n / 2f, n / 2f, n / 2f, brush);
+        int n=Voldemort.SIZE;
+        Bitmap face=Bitmap.createBitmap(n,n,Bitmap.Config.ARGB_8888);
+        DarkLord.seal(context,new Canvas(face),mood,n/2f,n/2f,n*.45f,mood==10);
         return face;
     }
 
     static Bitmap portrait(Context context,Companion companion,int mood) {
-        if (companion==Companion.VOLDEMORT) {
-            Rect r=wizardBounds(mood);
-            return Bitmap.createBitmap(wizardSheet(context),r.left,r.top,r.width(),r.height());
-        }
+        if (companion==Companion.VOLDEMORT) return DarkLord.portrait(context,mood);
         Bitmap b=Bitmap.createBitmap(240,240,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(b);
         c.drawColor(Doom.SHADOWS[mood]);
@@ -84,6 +67,12 @@ final class WidgetCanvas implements WidgetArt.Surface {
         Path path = new Path();
         path.addRoundRect(0,0,width,300,r,r,Path.Direction.CW);
         canvas.clipPath(path);
+        if (wizard) {
+            DarkLord.banner(context,canvas,width,300,true);
+            paint(0x995d806e,4);
+            canvas.drawPath(path,p);
+            return;
+        }
         p.setShader(new LinearGradient(0,0,width*.53f,0,a,b,Shader.TileMode.CLAMP));
         canvas.drawRect(0,0,width,300,p);
         p.setShader(null);
@@ -122,15 +111,16 @@ final class WidgetCanvas implements WidgetArt.Surface {
         return sheet;
     }
     public void portrait(WidgetStyle style,int index,float x,float size) {
-        boolean wizard=style==WidgetStyle.VOLDEMORT;
-        Bitmap sheet=wizard?wizardSheet(context):portraitSheet();
-        Rect source;
-        if (wizard) source=wizardBounds(index);
-        else {
-            int n=sheet.getWidth()/3;
-            int sx=index%3*n, sy=index/3*n;
-            source=new Rect(sx+1,sy+1,sx+n-1,sy+n-1);
+        if (style==WidgetStyle.VOLDEMORT) {
+            float r=Math.min(123,size*.455f);
+            float center=size<187?300-size*.51f:150;
+            DarkLord.seal(context,canvas,index,x+size*.48f,center,r,victory);
+            return;
         }
+        Bitmap sheet=portraitSheet();
+        int n=sheet.getWidth()/3;
+        int sx=index%3*n, sy=index/3*n;
+        Rect source=new Rect(sx+1,sy+1,sx+n-1,sy+n-1);
         float y=300-size;
         paint(0xffffffff,0);
         canvas.drawBitmap(sheet,source,new RectF(x,y,x+size,300),p);
@@ -139,7 +129,7 @@ final class WidgetCanvas implements WidgetArt.Surface {
         p.setShader(null);
     }
     public float measure(String value,float size,boolean bold) {
-        p.setTypeface(bold ? HEAD : BODY);
+        p.setTypeface(wizard && bold ? DarkLord.DISPLAY : bold ? HEAD : BODY);
         p.setTextSize(size);
         return p.measureText(value);
     }

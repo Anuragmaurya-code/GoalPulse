@@ -72,7 +72,9 @@ final class FocusUi {
     void today() {
         LocalDateTime now=LocalDateTime.now();
         FocusDay day=db.focusDay(now);
-        a.heading(day.date.format(DAY).toUpperCase(Locale.ENGLISH),day.goal);
+        Companion guide=GoalWidget.style(db).companion();
+        a.heading(day.date.format(DAY).toUpperCase(Locale.ENGLISH),day.goal,
+                guide==Companion.VOLDEMORT?day.mood:0);
         QuietSettings.status(a,now);
         a.daily.today(day.date);
         LinearLayout hero=a.card(14);
@@ -85,10 +87,11 @@ final class FocusUi {
         String title=day.due==0?"Ready for today":day.pending?FocusDay.range(day.hour):
                 day.missed==0?"All caught up":day.missed+" missed";
         a.add(detail,a.text(title,21,TEXT,true),7);
-        Companion companion=GoalWidget.style(db).companion();
-        a.add(detail,a.text(companion.today(day),15,SUB,false),5);
-        a.gap(top,8);
-        a.put(top,portrait(companion,day.mood),a.dp(80),a.dp(80),0,0);
+        a.add(detail,a.text(guide.today(day),15,SUB,false),5);
+        if (guide!=Companion.VOLDEMORT) {
+            a.gap(top,8);
+            a.put(top,portrait(guide,day.mood),a.dp(80),a.dp(80),0,0);
+        }
         if (day.due>0) {
             int target=day.latestOpen();
             String action=day.pending?"Log "+FocusDay.time(day.hour):target>=0?"Catch up  ·  "+FocusDay.time(target):"Edit "+FocusDay.time(day.hour);

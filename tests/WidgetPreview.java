@@ -146,6 +146,13 @@ public final class WidgetPreview implements WidgetArt.Surface {
             BufferedImage widget=paintWidget(atlas,example,600);
             if(index==0) ImageIO.write(paintWidget(atlas,sample(style,3,"Job switch",1),600),"png",new File(out,"widget_preview.png"));
             grid.drawImage(widget,10+index%2*630,10+index/2*330,null);
+            for (String checks:new String[]{"000","110","111"}) {
+                DailyEntry tasks=new DailyEntry(java.time.LocalDate.of(2027,1,1),
+                        "Practise Java\nCheck in\nPrepare for tomorrow’s programming interview, review projects and notes","",checks,0,0);
+                for (int width:new int[]{285,350,480,600,900,1350})
+                    for(boolean names:new boolean[]{true,false})
+                        paintWidget(atlas,WidgetState.tasks(tasks,names,style),width);
+            }
             for(int slot=0;slot<16;slot++) {
                 for(int width:new int[]{285,300,350,400,480,495,540,600,650,750,900,1140,1350}) {
                     paintWidget(atlas,sample(style,slot,"",1),width);
@@ -168,6 +175,6 @@ public final class WidgetPreview implements WidgetArt.Surface {
             }
         }
         ImageIO.write(matrix,"png",new File(out,"GoalPulse-styles.png"));
-        System.out.println("PASS  5 widget styles, 16 states, 13 widths, hidden and long goal names");
+        System.out.println("PASS  5 widget styles, 16 states, 13 widths, checklists, hidden and long goal names");
     }
 }

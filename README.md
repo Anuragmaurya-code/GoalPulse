@@ -2,7 +2,7 @@
 
 An offline Android app for answering one question each hour. **How did you spend the last hour on your main goal?** It starts with Job switch. You can rename the goal at any time.
 
-<img src="app/src/main/res/drawable-nodpi/widget_preview.png" width="320" alt="Doctor Doom pointing to his watch beside the job switch reminder">
+<img src="app/src/main/res/drawable-nodpi/widget_preview.png" width="320" alt="Dark Lord widget with a task, progress and a Complete button">
 
 ## Getting started
 
@@ -10,6 +10,14 @@ An offline Android app for answering one question each hour. **How did you spend
 2. Allow notifications. For precise timing, open **Settings → Alarms & reminders** and allow GoalPulse. The app uses approximate alarms if that access is unavailable.
 3. Tap **Test now** or **Test in 1 min** in Settings. For a pop-up on an unlocked phone, enable floating notifications for the **Goal reminders** channel. Device settings, notification permissions and Do Not Disturb can affect delivery.
 4. Open **Widget → Add 2 × 1 widget**, or long-press the launcher and select **Widgets → GoalPulse**.
+
+## Dark Lord theme
+
+Version 2.9.0 gives GoalPulse a dark jade and antique gold theme. Voldemort appears in the app header, the home widget and the lock wallpaper. The Today portrait follows your hourly check-ins. With tasks, the widget and wallpaper follow checklist progress. Your hourly strip still uses its original colours.
+
+- Open the app once after updating. The first launch of this version selects **Lord Voldemort** for the widget and hourly reminders. Choose another companion any time in **Widget**. The app remembers your new selection. The Dark Lord app artwork and wallpaper stay in place.
+- Open **Settings → Preview & test wallpaper** to see your own checklist. If automatic lock wallpaper updates are already on, the new design applies automatically. Otherwise turn on **10 PM report + 9 AM refresh** for ongoing updates or choose **Apply now** for a single change.
+- The portrait sits between a compact split clock and date. The castle fades in below the hourly totals. Clock styles, cropping and notifications vary by device. The launcher icon stays fixed.
 
 ## Daily checklist
 
@@ -151,6 +159,7 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
+- Upgrade from 2.8.0 with an existing checklist, clock and lock wallpaper. Verify the new portrait, remaining tasks and marks. Confirm the wallpaper refreshes without changing the home background. Switch widget style and restart to verify the choice sticks.
 - Upgrade from 2.7.1 with a saved goal. Edit the plan into several lines. Tick, reorder, switch the current task, undo, and verify the journal, widget and lock wallpaper. Save an evening review and carry open items forward. Check the calendar rollover, quiet hours and old notification actions.
 
 - Upgrade from 2.7.0 and try the evening test. Swipe while unlocked, cancel the form, retry with one field and finish with both. Verify that a pending real review survives the practice session, returns after quiet hours and clears only when saved. Check the test also expires on its own.

@@ -1,18 +1,18 @@
 <resources>
-    <color name="base">#070C09</color>
+    <color name="base">#050C0D</color>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/base</item>
         <item name="android:colorBackground">@color/base</item>
         <item name="android:statusBarColor">@color/base</item>
         <item name="android:navigationBarColor">@color/base</item>
-        <item name="android:colorAccent">#72FF92</item>
+        <item name="android:colorAccent">#79F2C2</item>
         <item name="android:fontFamily">sans-serif</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:alertDialogTheme">@style/Dialog</item>
     </style>
     <style name="Dialog" parent="android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#72FF92</item>
-        <item name="android:colorBackground">#101A14</item>
+        <item name="android:colorAccent">#79F2C2</item>
+        <item name="android:colorBackground">#0D1C1C</item>
     </style>
 </resources>

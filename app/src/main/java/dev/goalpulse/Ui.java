@@ -20,9 +20,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 abstract class Ui extends Activity {
-    static final int BG = 0xff070c09, PANEL = 0xff101813, RAISED = 0xff1b2b20, EDGE = 0xff293b2e;
-    static final int TEXT = 0xfff0f7f1, SUB = 0xffa4b6a9, MINT = 0xff72ff92, INK = 0xff08200e;
-    static final int AMBER = 0xffffbd72, PINK = 0xffff9890, ACTIVE = 0xff142d1d;
+    static final int BG = DarkLord.NIGHT, PANEL = 0xff0d1c1c, RAISED = 0xff193432, EDGE = 0xff2a4943;
+    static final int TEXT = 0xffeff8f4, SUB = 0xffacc4bc, MINT = DarkLord.JADE, INK = 0xff06271e;
+    static final int AMBER = DarkLord.GOLD, PINK = 0xffffa29a, ACTIVE = 0xff103b31;
     static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT, WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     LinearLayout root, body;
     ScrollView scroll;
@@ -57,7 +57,7 @@ abstract class Ui extends Activity {
         return g;
     }
     void tap(View v, int fill, int radius, Runnable action) {
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3372ff92), shape(fill, 0, radius),
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3379f2c2), shape(fill, 0, radius),
                 shape(0xffffffff, 0, radius)));
         v.setFocusable(true);
         v.setOnClickListener(x -> action.run());
@@ -67,7 +67,8 @@ abstract class Ui extends Activity {
         t.setText(value);
         t.setTextColor(color);
         t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
-        if (size >= 18) t.setLetterSpacing(-.025f);
+        if (bold && size>=21) t.setTypeface(DarkLord.DISPLAY);
+        if (size>=18) t.setLetterSpacing(-.015f);
         t.setTextSize(size);
         t.setIncludeFontPadding(false);
         t.setLineSpacing(0, 1.08f);
@@ -75,33 +76,40 @@ abstract class Ui extends Activity {
     }
     TextView label(String value, int color) {
         TextView t = text(value, 11, color, true);
-        t.setTypeface(Typeface.MONOSPACE);
-        t.setLetterSpacing(.065f);
+        t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        t.setLetterSpacing(.1f);
         return t;
     }
-    void heading(String kicker, String line) {
-        LinearLayout heading = row();
-        add(body, heading, 0);
-        LinearLayout title = col();
-        flex(heading, title);
-        add(title, label(kicker, MINT), 0);
-        add(title, text(line, 30, TEXT, true), 5);
-        View pulse = new View(this) {
-            final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+    void heading(String kicker,String line) { heading(kicker,line,0); }
+
+    void heading(String kicker,String line,int mood) {
+        LinearLayout heading=row(), title=col();
+        add(body,heading,0);
+        flex(heading,title);
+        add(title,label(kicker,DarkLord.GOLD),0);
+        add(title,text(line,30,DarkLord.IVORY,true),5);
+        View rule=new View(this) {
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c) {
-                p.setStrokeWidth(dp(3));
-                p.setStrokeCap(Paint.Cap.ROUND);
-                int[] bars = {4,8,15,26,14,5,11,19,10,4};
-                for(int i=0;i<bars.length;i++) {
-                    float center = getHeight()/2f;
-                    float x = dp(3+5*i);
-                    p.setColor(i<6?MINT:0xff318d49);
-                    c.drawLine(x,center-dp(bars[i])/2f,x,center+dp(bars[i])/2f,p);
-                }
+                float y=getHeight()*.5f;
+                p.setShader(new android.graphics.LinearGradient(0,0,getWidth(),0,
+                        DarkLord.GOLD,0x00e9c888,android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(dp(10),y-dp(1)/3f,getWidth(),y+dp(1)/3f,p);
+                p.setShader(null);
+                DarkLord.star(c,p,dp(4),y,dp(5),DarkLord.GOLD);
             }
         };
-        put(heading,pulse,dp(51),dp(32),0,0);
+        put(title,rule,MATCH,dp(10),7,0);
+        gap(heading,7);
+        View crest=new View(this) {
+            @Override protected void onDraw(Canvas c) {
+                DarkLord.seal(getContext(),c,mood,getWidth()/2f,getHeight()/2f,getHeight()*.45f,mood==10);
+            }
+        };
+        crest.setContentDescription(Companion.VOLDEMORT.title+" · "+Voldemort.NAMES[mood]);
+        put(heading,crest,dp(90),dp(88),0,0);
     }
+
     void divider(LinearLayout parent, int margin) {
         View line=new View(this);
         line.setBackgroundColor(EDGE);
@@ -110,7 +118,10 @@ abstract class Ui extends Activity {
 
     LinearLayout card(int top) {
         LinearLayout c = col();
-        c.setBackground(shape(PANEL, EDGE, 13));
+        GradientDrawable surface=shape(PANEL,EDGE,16);
+        surface.setOrientation(GradientDrawable.Orientation.TL_BR);
+        surface.setColors(new int[]{0xff102623,0xff0b1919,0xff0a1617});
+        c.setBackground(surface);
         pad(c, 15, 14);
         add(body, c, top);
         return c;
@@ -150,9 +161,9 @@ abstract class Ui extends Activity {
         else { e.setMinLines(lines); e.setMaxLines(7); }
         e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(limit)});
         e.setTextColor(TEXT);
-        e.setHintTextColor(0xff809486);
+        e.setHintTextColor(0xff91a9a1);
         e.setTextSize(16);
-                e.setBackground(shape(PANEL, EDGE, 9));
+        e.setBackground(shape(PANEL, EDGE, 9));
         e.setOnFocusChangeListener((v, focused) -> v.setBackground(shape(PANEL,focused ? MINT : EDGE,9)));
         e.setMinHeight(dp(48));
         pad(e,12,11);

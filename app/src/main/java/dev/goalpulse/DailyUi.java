@@ -78,14 +78,14 @@ final class DailyUi {
         LinearLayout box=a.card(12), line=a.row();
         a.add(box,line,0);
         int accent=tasks.complete()?0xffffd17d:MINT;
-        a.flex(line,a.label(tasks.complete()?"MISSION COMPLETE":"TODAY’S TASKS",accent));
+        a.flex(line,a.label(tasks.complete()?"MISSION COMPLETE":"TODAY’S TASKS",DarkLord.GOLD));
         a.put(line,a.link(tasks.size()==0?"Add tasks":"Edit tasks",()->edit(day,false,null)),WRAP,WRAP,0,0);
         if (tasks.size()==0) {
             a.add(box,a.text("Add one task per line. Check them off as you go.",15,SUB,false),2);
         } else {
             LinearLayout count=a.row();
             a.add(box,count,0);
-            a.flex(count,a.text(tasks.done+" of "+tasks.size()+" done",21,TEXT,true));
+            a.flex(count,a.text(tasks.done+" of "+tasks.size()+" done",24,DarkLord.IVORY,true));
             a.put(count,a.text(tasks.percent()+"%",19,accent,true),WRAP,WRAP,0,0);
             android.widget.ProgressBar bar=new android.widget.ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
             bar.setMax(tasks.size());
@@ -109,7 +109,7 @@ final class DailyUi {
         tick.setTextColor(checked?SUB:selected?MINT:TEXT);
         tick.setTypeface(android.graphics.Typeface.DEFAULT,selected?1:0);
         tick.setPadding(a.dp(6),a.dp(6),a.dp(8),a.dp(6));
-        if (selected) tick.setBackground(a.shape(ACTIVE,0xff335d42,10));
+        if (selected) tick.setBackground(a.shape(ACTIVE,0xff397d64,10));
         if (checked) tick.setPaintFlags(tick.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
         tick.setOnClickListener(v->{
             if (entry.date.isAfter(LocalDate.now()) || (live && !entry.date.equals(LocalDate.now()))) {

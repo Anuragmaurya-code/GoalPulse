@@ -38,7 +38,9 @@ final class WidgetState {
         this.day=day;
         this.checklist=checklist;
         this.style = style;
-        this.mood=checklist!=null?checklist.tasks.mood():day!=null ? day.mood : style==WidgetStyle.VOLDEMORT ? Voldemort.goalFace(face)
+        this.mood=checklist!=null ? (style==WidgetStyle.VOLDEMORT
+                ? Voldemort.checklistMood(checklist.tasks) : checklist.tasks.mood())
+                : day!=null ? day.mood : style==WidgetStyle.VOLDEMORT ? Voldemort.goalFace(face)
                 : face==VICTORY ? 10 : face==CALM ? 11 : face%12;
         this.message = checklist!=null?"":style.hasGallery() && day!=null ? style.companion().cue(day) : style.message(face);
         this.remaining = remaining;

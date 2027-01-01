@@ -72,7 +72,7 @@ final class MissedFloat {
         FocusDay day=target(a);
         if (day==null) return;
         TextView strip=a.button(day.missed+" missed   ·   Log "+FocusDay.time(day.hour)+"   ›",
-                0xff20331d,MINT,()->focus.edit(day.date,day.hour));
+                ACTIVE,MINT,()->focus.edit(day.date,day.hour));
         a.root.addView(strip,0,new LinearLayout.LayoutParams(MATCH,WRAP));
     }
 
@@ -167,9 +167,9 @@ final class MissedFloat {
         chip=new LinearLayout(window);
         chip.setGravity(Gravity.CENTER_VERTICAL);
         GradientDrawable panel=new GradientDrawable();
-        panel.setColor(0xff0b1812);
+        panel.setColor(PANEL);
         panel.setCornerRadius(dp(19));
-        panel.setStroke(dp(1),0xff31583d);
+        panel.setStroke(dp(1),EDGE);
         chip.setBackground(panel);
         chip.setElevation(dp(7));
         chip.setPadding(dp(7),dp(7),dp(15),dp(7));

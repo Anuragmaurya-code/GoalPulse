@@ -59,7 +59,7 @@ final class ReportWallpaper {
         Store db=Store.get(context);
         if (!db.started() || !enabled(db)) return;
         LocalDateTime now=LocalDateTime.now();
-        String key="tasks/"+DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus()
+        String key="dark-lord/"+DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus()
                 +"/"+db.daily(now.toLocalDate()).revision+"/"+db.daily(now.toLocalDate().minusDays(1)).revision;
         if (key.equals(db.prefs.getString(SLOT,"")) || key.equals(inFlight)) return;
         DayReport data=report(db,now);
@@ -83,7 +83,7 @@ final class ReportWallpaper {
             WallpaperManager wm=WallpaperManager.getInstance(app);
             if (!wm.isWallpaperSupported() || !wm.isSetWallpaperAllowed()) return false;
             Point size=dimensions(app);
-            frame=ReportArt.render(report,size.x,size.y);
+            frame=ReportArt.render(app,report,size.x,size.y);
             if (!manual && !app.getSharedPreferences("settings",Context.MODE_PRIVATE).contains(FIRST)) return false;
             return wm.setBitmap(frame,null,false,WallpaperManager.FLAG_LOCK)>0;
         } catch(IOException | RuntimeException e) {
@@ -137,7 +137,7 @@ final class ReportWallpaper {
             Reminders.sync(a);
         });
         a.add(card,enabled,6);
-        a.add(card,a.text("Show today’s checklist and yesterday’s results. Updates after each change, at 10 PM, midnight and 9 AM. Task titles are visible on your lock screen. Hourly notes stay private.",14,SUB,false),5);
+        a.add(card,a.text("Show your Dark Lord wallpaper with today’s checklist and yesterday’s results. Updates after each change, at 10 PM, midnight and 9 AM. Task titles are visible on your lock screen. Hourly notes stay private.",14,SUB,false),5);
         a.add(card,a.secondary("Preview & test wallpaper",()->preview(a)),13);
         String status=prefs.getString(STATUS,"");
         if (!status.isEmpty()) a.add(card,a.text(status,13,SUB,false),8);
@@ -151,7 +151,7 @@ final class ReportWallpaper {
         int height=Math.min(a.dp(540),Math.round(a.getResources().getDisplayMetrics().heightPixels*.64f));
         int width=Math.round(height*(screen.x/(float)screen.y));
         ImageView preview=new ImageView(a);
-        preview.setImageBitmap(ReportArt.render(report,width,height));
+        preview.setImageBitmap(ReportArt.render(a,report,width,height));
         preview.setContentDescription("Today "+report.today.tasks.count()+". "+report.today.goal
                 +". Yesterday "+report.yesterday.tasks.count()+". "+report.yesterday.goal);
         a.put(box,preview,MATCH,height,0,0);
