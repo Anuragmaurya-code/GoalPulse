@@ -111,6 +111,7 @@ public final class PulseActivity extends Ui {
     @Override protected void onResume() {
         super.onResume();
         visible = new WeakReference<>(this);
+        daily.refreshDraft();
         watchClock();
         Reminders.sync(this);
         ReportWallpaper.check(this,null);
@@ -179,6 +180,11 @@ public final class PulseActivity extends Ui {
     static void refreshIfVisible() {
         PulseActivity a = visible.get();
         if (a != null && a.editor == null) a.render(true);
+    }
+    static void inboxChanged() {
+        PulseActivity a=visible.get();
+        if (a!=null) a.daily.refreshDraft();
+        refreshIfVisible();
     }
     void navigate(int dest) {
         editor = null;
@@ -572,6 +578,7 @@ public final class PulseActivity extends Ui {
         flex(style,text("Widget style",16,TEXT,true));
         put(style,link(GoalWidget.style(db).title + "   ›",()->navigate(2)),WRAP,WRAP,0,0);
         add(body,style,18);
+        TickUi.settings(this);
         QuietSettings.settings(this);
         daily.settings();
         focus.settings();
@@ -612,7 +619,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.9.0   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.10.0   ·   Optional TickTick sync", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

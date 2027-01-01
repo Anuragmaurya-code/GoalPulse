@@ -571,6 +571,9 @@ public class Checks {
         org.w3c.dom.Document doc=reader.parse(new java.io.File(root,"AndroidManifest.xml"));
         org.w3c.dom.NodeList aliases=doc.getElementsByTagName("activity-alias");
         eq(aliases.getLength(),1+Voldemort.NAMES.length);
+        eq(((org.w3c.dom.Element)doc.getElementsByTagName("application").item(0)).getAttribute("android:usesCleartextTraffic"),"false");
+        eq(((org.w3c.dom.Element)doc.getElementsByTagName("application").item(0)).getAttribute("android:allowBackup"),"false");
+        eq(((org.w3c.dom.Element)doc.getElementsByTagName("service").item(0)).getAttribute("android:permission"),"android.permission.BIND_JOB_SERVICE");
         eq(doc.getElementsByTagName("activity").getLength(),2);
         org.w3c.dom.Element ui=(org.w3c.dom.Element)doc.getElementsByTagName("activity").item(0);
         eq(ui.getAttribute("android:name"),"dev.goalpulse.PulseActivity");
@@ -602,7 +605,68 @@ public class Checks {
         }
     }
 
+    static void checkInbox() {
+        java.time.ZoneId india=java.time.ZoneId.of("Asia/Kolkata");
+        for (int minute=0;minute<1440;minute++) {
+            LocalDateTime now=MON.atStartOfDay().plusMinutes(minute);
+            LocalDateTime slot=Inbox.slot(now);
+            eq(Inbox.target(now),minute<1320?MON:MON.plusDays(1));
+            eq(slot,minute<600?MON.minusDays(1).atTime(22,0):at(minute<1320?10:22,0));
+            eq(slot.plusHours(12).isAfter(now),true);
+        }
+        eq(Inbox.date("2026-12-27T18:30:00+0000",india,"Asia/Kolkata",true,false),MON);
+        eq(Inbox.date("2026-12-27T18:29:59Z",india,null,false,false),MON.minusDays(1));
+        eq(Inbox.date("2026-12-28T23:59:59.000+05:30",india,"",false,false),MON);
+        eq(Inbox.date("2026-12-28",india,"",true,false),MON);
+        eq(Inbox.date("2026-12-28T23:00:00-0800",india,"America/Los_Angeles",true,false),MON);
+        eq(Inbox.date("2026-12-28T23:00:00-0800",india,"America/Los_Angeles",false,false),MON.plusDays(1));
+        eq(Inbox.date("",india,"",false,false),null);
+        eq(Inbox.date("2026-12-28T19:18:03",india,"",false,false),MON);
+        DailyEntry d=new DailyEntry(MON,"Manual\nRead","Review","10",1,1);
+        List<Inbox.Link> links=new ArrayList<>();
+        Inbox.Row a=new Inbox.Row(MON,"inbox123","a","Revise\nJava");
+        Inbox.Row b=new Inbox.Row(MON,"inbox123","b","Mock interview");
+        List<Inbox.Row> rows=Arrays.asList(a,a,b,new Inbox.Row(MON,"inbox123","x","MANUAL"),
+                new Inbox.Row(MON,"other","y","Private"),
+                new Inbox.Row(MON,"inbox123","../","Bad ID"),
+                new Inbox.Row(MON.plusDays(1),"inbox123","c","Tomorrow"));
+        java.util.Set<String> none=java.util.Collections.emptySet();
+        Inbox.Merge m=new Inbox.Merge(d,links,rows,none);
+        eq(m.plan,"Manual\nRead\nRevise Java\nMock interview");
+        eq(m.tasks.checks,"1000");eq(m.tasks.current,1);eq(m.added,2);
+        eq(links.size(),2);
+        DailyEntry current=new DailyEntry(MON,m.plan,"Notes","1010",3,2);
+        Inbox.Merge again=new Inbox.Merge(current,links,rows,none);
+        eq(again.changed(),false);eq(again.tasks.checks,"1010");eq(links.size(),2);
+        Inbox.Merge gone=new Inbox.Merge(current,links,new ArrayList<>(),none);
+        eq(gone.changed(),false);
+        Inbox.Merge rename=new Inbox.Merge(current,links,
+                Arrays.asList(new Inbox.Row(MON,"inbox123","a","Core Java")),java.util.Collections.singleton(b.key()));
+        eq(rename.tasks.checks,"1011");eq(rename.tasks.items.get(2),"Core Java");
+        eq(rename.finished,1);eq(rename.updated,1);
+        links.get(1).queued=true;
+        Checklist edit=current.tasks.edit("Mock interview\nRead\nManual\nSpring");
+        Inbox.remap(links,current.tasks,edit);
+        eq(links.get(1).index,0);eq(links.get(1).queued,true);eq(links.get(0).index,-1);
+        DailyEntry revised=new DailyEntry(MON,String.join("\n",edit.items),"",edit.checks,edit.current,3);
+        eq(new Inbox.Merge(revised,links,rows,none).added,0);
+        Inbox.remap(links,edit,edit.edit("Mock interview\nMock interview"));
+        eq(links.get(1).index,-1);eq(links.get(1).queued,false);
+        List<Inbox.Link> same=new ArrayList<>();
+        Inbox.Merge twins=new Inbox.Merge(d,same,Arrays.asList(a,
+                new Inbox.Row(MON,"inbox123","another","Revise Java")),none);
+        eq(twins.added,2);eq(same.size(),2);
+        String full=String.join("",java.util.Collections.nCopies(2000,"x"));
+        Inbox.Merge overflow=new Inbox.Merge(new DailyEntry(MON,full,""),new ArrayList<>(),rows,none);
+        eq(overflow.added,0);eq(overflow.skipped,3);eq(overflow.plan,full);
+        eq(Inbox.mergeDraft("A","A\nType more","A\nB"),"A\nType more\nB");
+        eq(Inbox.mergeDraft("A","A\nB","A\nB"),"A\nB");
+        eq(Inbox.mergeDraft("A","A","Updated"),"Updated");
+        eq(Inbox.mergeDraft("A","Edited","A\nB"),"Edited\nB");
+    }
+
     public static void main(String[] args) throws Exception {
+        checkInbox();
         checkLauncher();
         checkFloating();
         checkFocus();

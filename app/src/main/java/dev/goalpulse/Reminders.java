@@ -89,6 +89,7 @@ final class Reminders {
         boolean showingTasks=TaskActions.sync(c,db,now,notify,quiet);
         LocalDateTime wake=EveningAlert.sync(c,db,now,notify,quiet);
         if (db.started()) {
+            wake=earlier(wake,TickSync.arm(c,db,now));
             wake=earlier(wake,quiet.nextChange(now));
             if (ReportWallpaper.enabled(db)) wake=earlier(wake,DayReport.next(now));
         }

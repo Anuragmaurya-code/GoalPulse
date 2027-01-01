@@ -77,7 +77,7 @@ final class FocusAlerts {
             // Retrying updates the same notification ID. A catch-up edit or settings
             // change can refresh the content but must not sound a second time.
             boolean urgent=MissedFloat.due(db,d);
-            String signature=urgent+" "+plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt+" "+quiet.nextChange(now);
+            String signature=TickSync.enabled(db)+" "+urgent+" "+plan.companion+" "+d.stamp()+" "+d.goal+" "+d.report()+" "+d.mood+" "+plan.ongoing+" "+plan.attempt+" "+quiet.nextChange(now);
             if(plan.alert || (!signature.equals(db.prefs.getString("lastAlert","")) && showing(manager))) {
                 long untilNextHour=Duration.between(now,FocusDay.next(now)).toMillis();
                 Notification.Builder b=card(c,Reminders.CHANNEL,latest,
@@ -90,6 +90,8 @@ final class FocusAlerts {
                 if (urgent) b.setSubText(d.missed+" missed");
                 if (d.pending) b.addAction(action("Log "+FocusDay.time(d.hour),latest));
                 if (d.missed>0) b.addAction(action("Missed ("+d.missed+")",earlier));
+                if (d.hour==10 && TickSync.enabled(db))
+                    b.addAction(action("Sync now",TickSync.button(c)));
                 send(manager,ALERT_ID,b);
                 db.prefs.edit().putString("lastAlert",signature).apply();
             }

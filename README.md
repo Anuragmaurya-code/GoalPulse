@@ -1,6 +1,6 @@
 # GoalPulse
 
-An offline Android app for answering one question each hour. **How did you spend the last hour on your main goal?** It starts with Job switch. You can rename the goal at any time.
+An offline-first Android app for answering one question each hour. **How did you spend the last hour on your main goal?** It starts with Job switch. You can rename the goal at any time.
 
 <img src="app/src/main/res/drawable-nodpi/widget_preview.png" width="320" alt="Dark Lord widget with a task, progress and a Complete button">
 
@@ -11,11 +11,30 @@ An offline Android app for answering one question each hour. **How did you spend
 3. Tap **Test now** or **Test in 1 min** in Settings. For a pop-up on an unlocked phone, enable floating notifications for the **Goal reminders** channel. Device settings, notification permissions and Do Not Disturb can affect delivery.
 4. Open **Widget → Add 2 × 1 widget**, or long-press the launcher and select **Widgets → GoalPulse**.
 
+## Optional TickTick Inbox sync
+
+Version 2.10 adds an optional connection. The app keeps working offline without a TickTick account. Android now grants internet and network-state access so GoalPulse can reach TickTick when you connect it.
+
+1. On [TickTick Web](https://ticktick.com/webapp/), open your avatar → **Settings → Account & Security → API Token** and create a token. [TickTick’s instructions](https://help.ticktick.com/articles/7438129581631995904) explain how. Treat the token like a password.
+2. Open **GoalPulse → Settings → TickTick Inbox → Connect TickTick**. Paste the token directly into the protected dialog and tap **Connect & sync**. The first import starts immediately.
+3. At **10 AM** local time the app refreshes today’s Inbox. At **10 PM** it imports tomorrow’s tasks into the evening plan. Today remains visible until midnight. Your written review stays separate. Open the evening editor to review and edit the plan.
+4. **Sync now** in Settings follows the same date rule. **Sync today from TickTick** in Today always refreshes today. The 10 AM hourly alert also offers **Sync now**. **Sync from TickTick** inside an editor imports for its displayed task date, including while you are typing. Imports are saved immediately, independently of cancelling a draft.
+
+Only open Inbox tasks scheduled for the chosen day are added. A task uses its start date, falling back to its due date. Notes, undated tasks, other lists and unrelated days are excluded. The app imports titles, never descriptions. Names may appear in notifications, on the widget and on the lock screen. A longer list stays in Today. Skipped entries that exceed the plan limit are reported.
+
+Matching uses the Inbox task ID and calendar date. Unchanged local rows and checkmarks are preserved. A task with the same title as a manual row stays local. Renaming or removing an imported line in GoalPulse detaches it for the day. A missing or rescheduled remote task does not erase your local record. Explicit TickTick completions on linked rows are reflected on refresh.
+
+**Also complete in TickTick** starts off. Enabling it sends only future checkmarks on linked imports, including actions from the widget or notification. Before sending, GoalPulse checks that the original item is still open on the same date with the same title. Offline checks are queued. Undo cancels a pending checkmark where possible. It never reopens a completed TickTick item. There is no remote creation, deletion or editing of tasks.
+
+The app connects directly to TickTick’s Open API over HTTPS. The token is encrypted with Android Keystore on this device. GoalPulse has no server. Hourly notes, manual tasks and journal text stay on the phone. **Disconnect TickTick** removes the token, links and pending syncs while keeping your local entries. Revoke your token in TickTick to invalidate it there.
+
+Quiet hours mute alerts without stopping the imports. Android may delay background work while offline, asleep or battery restricted. The next wake-up checks for missed syncs. To verify the connection, add a dated test task to your TickTick Inbox and tap **Sync today from TickTick** twice. It should appear once.
+
 ## Dark Lord theme
 
 Version 2.9.0 gives GoalPulse a dark jade and antique gold theme. Voldemort appears in the app header, the home widget and the lock wallpaper. The Today portrait follows your hourly check-ins. With tasks, the widget and wallpaper follow checklist progress. Your hourly strip still uses its original colours.
 
-- Open the app once after updating. The first launch of this version selects **Lord Voldemort** for the widget and hourly reminders. Choose another companion any time in **Widget**. The app remembers your new selection. The Dark Lord app artwork and wallpaper stay in place.
+- Open the app once after updating. The first launch of the Dark Lord theme selects **Lord Voldemort** for the widget and hourly reminders. Choose another companion any time in **Widget**. The app remembers your new selection. The Dark Lord app artwork and wallpaper stay in place.
 - Open **Settings → Preview & test wallpaper** to see your own checklist. If automatic lock wallpaper updates are already on, the new design applies automatically. Otherwise turn on **10 PM report + 9 AM refresh** for ongoing updates or choose **Apply now** for a single change.
 - The portrait sits between a compact split clock and date. The castle fades in below the hourly totals. Clock styles, cropping and notifications vary by device. The launcher icon stays fixed.
 
@@ -159,6 +178,7 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
+- Upgrade from 2.9.0 and verify existing checkmarks, the Dark Lord theme and reminders. Check that TickTick starts off. Test an import twice, the evening editor, quiet hours, delayed sync, separate completion consent and disconnect with a test account.
 - Upgrade from 2.8.0 with an existing checklist, clock and lock wallpaper. Verify the new portrait, remaining tasks and marks. Confirm the wallpaper refreshes without changing the home background. Switch widget style and restart to verify the choice sticks.
 - Upgrade from 2.7.1 with a saved goal. Edit the plan into several lines. Tick, reorder, switch the current task, undo, and verify the journal, widget and lock wallpaper. Save an evening review and carry open items forward. Check the calendar rollover, quiet hours and old notification actions.
 

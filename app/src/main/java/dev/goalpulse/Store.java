@@ -21,7 +21,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "pulse.db", null, 5);
+        super(c, "pulse.db", null, 6);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         if (!prefs.getBoolean("staticLogo",false)) retireLegacyShortcut(c);
         if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
@@ -60,6 +60,7 @@ final class Store extends SQLiteOpenHelper {
         addActivities(db);
         addDaily(db);
         addChecklist(db);
+        TickDb.create(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
@@ -67,6 +68,7 @@ final class Store extends SQLiteOpenHelper {
         if (oldVersion<3) addActivities(db);
         if (oldVersion<4) addDaily(db);
         if (oldVersion<5) addChecklist(db);
+        if (oldVersion<6) TickDb.create(db);
     }
 
     private static void addChecklist(SQLiteDatabase db) {
@@ -112,6 +114,7 @@ final class Store extends SQLiteOpenHelper {
         DailyEntry previous=daily(date);
         if (text.equals(previous.goal)) return;
         Checklist tasks=previous.tasks.edit(text);
+        TickDb.edit(this,previous,tasks);
         db.execSQL("UPDATE daily_log SET plan=?,checks=?,selected=?,revision=revision+1 WHERE day=?",
                 new Object[]{text,tasks.checks,tasks.current,date.toString()});
     }
@@ -122,8 +125,15 @@ final class Store extends SQLiteOpenHelper {
         values.put("checks",tasks.checks);
         values.put("selected",tasks.current);
         values.put("revision",entry.revision+1);
-        return getWritableDatabase().update("daily_log",values,"day=? AND revision=?",
-                new String[]{entry.date.toString(),Long.toString(entry.revision)})==1;
+        SQLiteDatabase db=getWritableDatabase();
+        db.beginTransaction();
+        try {
+            if (db.update("daily_log",values,"day=? AND revision=?",
+                    new String[]{entry.date.toString(),Long.toString(entry.revision)})!=1) return false;
+            TickDb.toggled(this,entry,tasks);
+            db.setTransactionSuccessful();
+            return true;
+        } finally { db.endTransaction(); }
     }
 
     // Each date owns both fields. A review writes across dates without touching either neighbour.

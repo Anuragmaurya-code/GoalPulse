@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 
@@ -31,6 +32,10 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 }
                 finally { pending.finish(); }
             },450L);
+            return;
+        }
+        if (TickSync.ACTION.equals(intent.getAction())) {
+            TickSync.request(context,LocalDate.now());
             return;
         }
         TaskActions.apply(context,intent);

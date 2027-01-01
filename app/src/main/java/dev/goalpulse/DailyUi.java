@@ -27,6 +27,26 @@ final class DailyUi {
     private boolean review;
     private long testUntil;
     private EditText goal, result;
+    private String basePlan;
+
+    boolean refreshDraft() {
+        if (dialog==null || !dialog.isShowing() || testUntil!=0) return true;
+        String latest=db.daily(review?editing.plusDays(1):editing).goal;
+        if (basePlan.equals(latest)) return true;
+        String draft=goal.getText().toString();
+        String merged=Inbox.mergeDraft(basePlan,draft,latest);
+        if (merged.length()>DailyEntry.GOAL_LIMIT) {
+            goal.setError("Shorten the draft to fit the new Inbox tasks.");
+            return false;
+        }
+        basePlan=latest;
+        if (!merged.equals(draft)) {
+            int at=goal.getSelectionStart();
+            goal.setText(merged);
+            goal.setSelection(Math.min(merged.length(),Math.max(0,at)));
+        }
+        return true;
+    }
 
     DailyUi(PulseActivity a) { this.a=a; db=a.db; }
 
@@ -94,6 +114,8 @@ final class DailyUi {
             a.put(box,bar,MATCH,a.dp(10),7,0);
             for (int i=0;i<tasks.size();i++) task(box,entry,i,true);
         }
+        if (TickSync.enabled(db))
+            a.add(box,a.link(TickSync.busy()?"Syncing Inbox…":"Sync today from TickTick",()->TickSync.manual(a,day,null)),3);
         a.divider(box,10);
         boolean done=entry.reviewedWith(db.daily(day.plusDays(1)));
         LocalDate target=pending==null?day:pending;
@@ -222,6 +244,7 @@ final class DailyUi {
         state.putString("dailyDate",editing.toString());
         state.putBoolean("dailyReview",review);
         state.putLong(EveningAlert.TEST_UNTIL,testUntil);
+        state.putString("dailyBase",basePlan);
         state.putString("dailyGoal",goal.getText().toString());
         state.putString("dailyResult",result.getText().toString());
     }
@@ -243,6 +266,7 @@ final class DailyUi {
         boolean testing=until!=0;
         DailyEntry day=testing?new DailyEntry(date,"",""):db.daily(date);
         DailyEntry target=testing?new DailyEntry(date.plusDays(1),"",""):evening?db.daily(date.plusDays(1)):day;
+        basePlan=state==null?target.goal:state.getString("dailyBase",target.goal);
         boolean future=date.isAfter(LocalDate.now());
         LinearLayout box=a.col();
         a.pad(box,21,16);
@@ -275,6 +299,7 @@ final class DailyUi {
         a.add(box,a.label("TASKS   /   "+target.date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),17);
         a.add(box,a.text("One task per line. Press Enter to start another.",14,SUB,false),6);
         a.add(box,goal,8);
+        if (!testing) TickUi.importButton(a,box,target.date);
         LocalDate from=target.date.minusDays(1);
         if (!testing && !from.isAfter(LocalDate.now())) {
             Checklist source=db.daily(from).tasks;
@@ -289,6 +314,7 @@ final class DailyUi {
         dialog=new AlertDialog.Builder(a).setView(scroller).setNegativeButton("Cancel",null)
                 .setPositiveButton(testing?"Finish test":evening?"Save check-in":"Save",null).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            if (!refreshDraft()) return;
             String plan=DailyEntry.clean(goal.getText().toString());
             String finished=DailyEntry.clean(result.getText().toString());
             if ((evening || (!day.completed.isEmpty() && !day.completed.equalsIgnoreCase("null"))) && finished.isEmpty()) {
