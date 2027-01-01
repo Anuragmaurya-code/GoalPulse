@@ -43,7 +43,7 @@ final class TickUi {
                 if (send.isChecked()) {
                     send.setChecked(false);
                     new AlertDialog.Builder(a).setTitle("Send checkmarks to TickTick?")
-                        .setMessage("Checking an imported task in GoalPulse, the widget or notification will complete it in TickTick. Offline checks wait for a connection. Undo in GoalPulse won’t reopen a task already sent.")
+                        .setMessage("Checking a linked task in GoalPulse, the widget or notification will complete it in TickTick. Review existing checkmarks in Today. Offline checks wait for a connection. Undo in GoalPulse won’t reopen a task already sent.")
                         .setNegativeButton("Cancel",null)
                         .setPositiveButton("Enable",(d,w)->{
                             if(TickSync.enabled(db)) TickSync.setWrites(db,true);
@@ -55,7 +55,7 @@ final class TickUi {
                 }
             });
             a.add(card,send,4);
-            a.add(card,a.text(TickSync.writes(db)?"Only new checkmarks on linked tasks are sent. Undo stays local.":
+            a.add(card,a.text(TickSync.writes(db)?"New checkmarks on linked tasks sync automatically. Review earlier checkmarks in Today. Undo stays local.":
                     "Your checkmarks stay in GoalPulse. TickTick completions appear on refresh.",13,SUB,false),0);
         }
         a.add(card,a.link("Disconnect TickTick",()->new AlertDialog.Builder(a)
@@ -66,6 +66,40 @@ final class TickUi {
                     TickSync.disconnect(a);
                     a.render(true);
                 }).show()),4);
+    }
+
+    static void offer(PulseActivity a,LinearLayout box,DailyEntry entry,Inbox.Match match) {
+        boolean checked=entry.tasks.checked(match.index);
+        String local=entry.tasks.items.get(match.index);
+        String date=entry.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM",java.util.Locale.ENGLISH));
+        LinearLayout line=a.row();
+        a.add(box,line,0);
+        a.gap(line,12);
+        a.flex(line,a.text(checked?"Open in TickTick":"TickTick match",13,AMBER,false));
+        String label=checked?"Send checkmark":"Link task";
+        android.widget.TextView action=a.button(label,RAISED,MINT,()->{
+            String detail="GoalPulse · "+date+"\n"+local+"\n\nTickTick Inbox · "+date+"\n"+match.remote.title;
+            String question=checked
+                    ? "This completes the Inbox task. Undo in GoalPulse won’t reopen it."
+                    : "Link these tasks for this day. Checking this task will also complete it in TickTick.";
+            new AlertDialog.Builder(a)
+                    .setTitle(checked?"Complete in TickTick?":"Link to TickTick?")
+                    .setMessage(detail+"\n\n"+question)
+                    .setNegativeButton("Cancel",null)
+                    .setPositiveButton(checked?(match.linked?"Send":"Link & send"):"Link",(d,w)->{
+                        if (!TickDb.confirm(a.db,entry,match)) {
+                            a.toast("The task or sync changed. Refresh today and try again.");
+                            a.render(true);
+                        } else if (checked) {
+                            TickSync.manual(a,entry.date,null);
+                        } else {
+                            a.toast("Linked to TickTick");
+                            a.render(true);
+                        }
+                    }).show();
+        });
+        action.setContentDescription(label+", "+local);
+        a.put(line,action,WRAP,WRAP,0,0);
     }
 
     private static void connect(PulseActivity a) {

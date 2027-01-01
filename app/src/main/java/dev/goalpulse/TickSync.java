@@ -27,7 +27,8 @@ import java.util.concurrent.Executors;
 /** Reminders provide the local clock. Android provides network availability and retry. */
 final class TickSync {
     static final String ACTION="dev.goalpulse.SYNC_INBOX";
-    private static final String LAST="inboxLastSlot", REQUEST="inboxRequest", STATUS="inboxStatus",
+    // Refresh once after upgrading so existing local checkmarks can be reviewed.
+    private static final String LAST="inboxMatchSlot", REQUEST="inboxRequest", STATUS="inboxStatus",
             WRITE="inboxComplete", BLOCKED="inboxBlocked";
     private static final int JOB=2410;
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
@@ -197,7 +198,7 @@ final class TickSync {
             // a recurring task a second time after a lost response, move or rename.
             boolean same=false;
             for(Inbox.Row remote:live.get(row.day)) {
-                if(remote.key().equals(row.key()) && remote.title.equals(row.title)) { same=true;break; }
+                if(remote.sameTask(row)) { same=true;break; }
             }
             if(session!=generation || !writes(db) || !TickDb.pending(db,row)) continue;
             if (same) {
@@ -206,6 +207,8 @@ final class TickSync {
                     if(failure.code!=404 && failure.code!=410) throw failure;
                     result.skipped++;
                 }
+                // The read happened before the POST. Do not offer that checkmark again.
+                live.get(row.day).removeIf(remote->remote.key().equals(row.key()));
             } else result.skipped++;
             if(session==generation) TickDb.acknowledge(db,row);
         }
@@ -234,6 +237,10 @@ final class TickSync {
                 if(m.updated>0) summary.append(" · ").append(m.updated).append(" renamed");
                 if(m.finished>0) summary.append(" · ").append(m.finished).append(" completed");
                 if(m.skipped>0) summary.append(" · ").append(m.skipped).append(" too long to fit");
+                if (day.equals(LocalDate.now()) && writes(db)) {
+                    if (!m.matches.isEmpty()) summary.append(" · ").append(m.matches.size()).append(" to review in Today");
+                    if (m.ambiguous>0) summary.append(" · duplicate names left unlinked");
+                }
             }
             if (result.partial) summary.append(" · completion lookup unavailable");
             if (result.sent>0) summary.append(summary.length()>0?" · ":"").append(result.sent).append(" sent");

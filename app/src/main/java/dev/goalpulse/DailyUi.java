@@ -112,7 +112,13 @@ final class DailyUi {
             bar.setProgress(tasks.done);
             bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
             a.put(box,bar,MATCH,a.dp(10),7,0);
-            for (int i=0;i<tasks.size();i++) task(box,entry,i,true);
+            java.util.Map<Integer,Inbox.Match> matches=TickSync.writes(db) && !TickSync.busy()
+                    ? TickDb.matches(db,day) : java.util.Collections.emptyMap();
+            for (int i=0;i<tasks.size();i++) {
+                task(box,entry,i,true);
+                Inbox.Match match=matches.get(i);
+                if (match!=null) TickUi.offer(a,box,entry,match);
+            }
         }
         if (TickSync.enabled(db))
             a.add(box,a.link(TickSync.busy()?"Syncing Inbox…":"Sync today from TickTick",()->TickSync.manual(a,day,null)),3);

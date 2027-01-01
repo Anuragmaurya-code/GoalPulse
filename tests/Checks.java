@@ -665,8 +665,64 @@ public class Checks {
         eq(Inbox.mergeDraft("A","Edited","A\nB"),"Edited\nB");
     }
 
+    static void checkTickTickMatches() {
+        // A v2.10.0 checklist with a checked manual entry and an open linked task.
+        DailyEntry d=new DailyEntry(MON,"chapter  review\nWeekly notes","Journal","10",1,7);
+        Inbox.Row a=new Inbox.Row(MON,"inbox42","a","Chapter Review");
+        Inbox.Row b=new Inbox.Row(MON,"inbox42","b","Weekly notes");
+        List<Inbox.Link> links=new ArrayList<>();
+        links.add(new Inbox.Link("inbox42","b",1,false));
+        java.util.Set<String> none=java.util.Collections.emptySet();
+        Inbox.Merge m=new Inbox.Merge(d,links,Arrays.asList(b,a,a),none);
+        eq(m.changed(),false);eq(m.plan,d.goal);eq(m.tasks.checks,"10");eq(m.tasks.current,1);
+        eq(links.size(),1);eq(links.get(0).queued,false);eq(m.matches.size(),1);
+        Inbox.Match review=m.matches.get(0);
+        eq(review.remote.key(),a.key());eq(review.linked,false);
+        eq(review.confirm(d,6,review,links),null);
+        eq(review.confirm(d,7,null,links),null);
+        eq(review.confirm(d,7,new Inbox.Match(b,0,false),links),null);
+        Inbox.Link approved=review.confirm(d,7,review,links);
+        eq(approved.index,0);eq(approved.key(),a.key());eq(approved.queued,true);
+        eq(new Inbox.Row(MON,"inbox42","a","chapter  review").sameTask(a),true);
+        eq(new Inbox.Row(MON,"inbox42","a","Chapter Review Extra").sameTask(a),false);
+        eq(new Inbox.Row(MON.plusDays(1),"inbox42","a",a.title).sameTask(a),false);
+        eq(new Inbox.Row(MON,"inbox42","c",a.title).sameTask(a),false);
+        eq(new Inbox.Row(MON,"inbox43","a",a.title).sameTask(a),false);
+
+        // Queue pending, then already sent, and an older checkmark made before opt-in.
+        links.add(approved);
+        eq(review.confirm(d,7,review,links),null);
+        eq(new Inbox.Merge(d,links,Arrays.asList(a,b),none).matches.isEmpty(),true);
+        approved.queued=false;
+        eq(new Inbox.Merge(d,links,Arrays.asList(b),none).matches.isEmpty(),true);
+        Inbox.Merge older=new Inbox.Merge(d,links,Arrays.asList(a,b),none);
+        eq(older.changed(),false);eq(older.matches.size(),1);
+        Inbox.Match send=older.matches.get(0);
+        eq(send.linked,true);eq(send.confirm(d,7,send,links).queued,true);
+        eq(send.confirm(d,7,review,links),null);
+        eq(approved.queued,false);
+
+        // An unchecked task may be linked explicitly without sending a completion.
+        links.remove(approved);
+        DailyEntry unchecked=new DailyEntry(MON,d.goal,"","00",1,8);
+        Inbox.Match link=new Inbox.Merge(unchecked,links,Arrays.asList(a,b),none).matches.get(0);
+        eq(link.confirm(unchecked,8,link,links).queued,false);
+        List<Inbox.Row> duplicate=Arrays.asList(a,new Inbox.Row(MON,"inbox42","x","CHAPTER REVIEW"));
+        Inbox.Merge many=new Inbox.Merge(d,links,duplicate,none);
+        eq(many.matches.isEmpty(),true);eq(many.ambiguous,1);eq(many.added,0);
+        DailyEntry twins=new DailyEntry(MON,"chapter review\nChapter Review","","10",1,1);
+        Inbox.Merge localTwins=new Inbox.Merge(twins,new ArrayList<>(),Arrays.asList(a),none);
+        eq(localTwins.matches.isEmpty(),true);eq(localTwins.ambiguous,1);
+        links.add(new Inbox.Link("inbox42","a",-1,false));
+        eq(review.confirm(d,7,review,links),null);
+        eq(new Inbox.Merge(d,links,Arrays.asList(a,b),none).matches.isEmpty(),true);
+        eq(new Inbox.Merge(d,links,Arrays.asList(new Inbox.Row(MON.plusDays(1),"inbox42","c",a.title),
+                new Inbox.Row(MON,"other","c",a.title)),none).matches.isEmpty(),true);
+    }
+
     public static void main(String[] args) throws Exception {
         checkInbox();
+        checkTickTickMatches();
         checkLauncher();
         checkFloating();
         checkFocus();

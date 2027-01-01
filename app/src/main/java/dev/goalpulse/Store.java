@@ -21,7 +21,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "pulse.db", null, 6);
+        super(c, "pulse.db", null, 7);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         if (!prefs.getBoolean("staticLogo",false)) retireLegacyShortcut(c);
         if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
@@ -61,6 +61,7 @@ final class Store extends SQLiteOpenHelper {
         addDaily(db);
         addChecklist(db);
         TickDb.create(db);
+        TickDb.createMatches(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
@@ -69,6 +70,7 @@ final class Store extends SQLiteOpenHelper {
         if (oldVersion<4) addDaily(db);
         if (oldVersion<5) addChecklist(db);
         if (oldVersion<6) TickDb.create(db);
+        if (oldVersion<7) TickDb.createMatches(db);
     }
 
     private static void addChecklist(SQLiteDatabase db) {

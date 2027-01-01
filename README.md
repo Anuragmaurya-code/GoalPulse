@@ -22,9 +22,11 @@ Version 2.10 adds an optional connection. The app keeps working offline without 
 
 Only open Inbox tasks scheduled for the chosen day are added. A task uses its start date, falling back to its due date. Notes, undated tasks, other lists and unrelated days are excluded. The app imports titles, never descriptions. Names may appear in notifications, on the widget and on the lock screen. A longer list stays in Today. Skipped entries that exceed the plan limit are reported.
 
-Matching uses the Inbox task ID and calendar date. Unchanged local rows and checkmarks are preserved. A task with the same title as a manual row stays local. Renaming or removing an imported line in GoalPulse detaches it for the day. A missing or rescheduled remote task does not erase your local record. Explicit TickTick completions on linked rows are reflected on refresh.
+Matching uses the Inbox task ID and calendar date. Unchanged local rows and checkmarks are preserved. A matching manual row stays local until you confirm the link. Renaming or removing an imported line in GoalPulse detaches it for the day. A missing or rescheduled remote task does not erase your local record. Explicit TickTick completions on linked rows are reflected on refresh.
 
-**Also complete in TickTick** starts off. Enabling it sends only future checkmarks on linked imports, including actions from the widget or notification. Before sending, GoalPulse checks that the original item is still open on the same date with the same title. Offline checks are queued. Undo cancels a pending checkmark where possible. It never reopens a completed TickTick item. There is no remote creation, deletion or editing of tasks.
+**Recover a missing checkmark in 2.10.1.** With **Also complete in TickTick** enabled, tap **Today → Sync today from TickTick**. If a checked task is still open in your Inbox, tap **Send checkmark** below the task. Review both names and the date. Choose **Link & send** for a local task or **Send** for an existing link. For an unchecked local task, use **Link task** to connect it without completing it. Capitalization and extra spaces are ignored. Duplicate titles on either side are excluded from suggestions.
+
+**Also complete in TickTick** starts off. Enabling it automatically sends new checkmarks on linked tasks, including actions from the widget or notification. Older checkmarks require confirmation. Before sending, GoalPulse checks that the original item is still open on the same date with the same title. Offline checks are queued. Undo cancels a pending checkmark where possible. It never reopens a completed TickTick item. There is no remote creation, deletion or editing of tasks.
 
 The app connects directly to TickTick’s Open API over HTTPS. The token is encrypted with Android Keystore on this device. GoalPulse has no server. Hourly notes, manual tasks and journal text stay on the phone. **Disconnect TickTick** removes the token, links and pending syncs while keeping your local entries. Revoke your token in TickTick to invalidate it there.
 
@@ -178,7 +180,7 @@ For layout regression checks, run `./tools/render-preview.sh` with ImageMagick i
 
 ### Device checks
 
-- Upgrade from 2.9.0 and verify existing checkmarks, the Dark Lord theme and reminders. Check that TickTick starts off. Test an import twice, the evening editor, quiet hours, delayed sync, separate completion consent and disconnect with a test account.
+- Upgrade from 2.10.0 with an already checked local task matching an open Inbox title. Verify a refresh preserves the tick, Cancel sends nothing and Link & send completes only the selected task once.\n- Upgrade from 2.9.0 and verify existing checkmarks, the Dark Lord theme and reminders. Check that TickTick starts off. Test an import twice, the evening editor, quiet hours, delayed sync, separate completion consent and disconnect with a test account.
 - Upgrade from 2.8.0 with an existing checklist, clock and lock wallpaper. Verify the new portrait, remaining tasks and marks. Confirm the wallpaper refreshes without changing the home background. Switch widget style and restart to verify the choice sticks.
 - Upgrade from 2.7.1 with a saved goal. Edit the plan into several lines. Tick, reorder, switch the current task, undo, and verify the journal, widget and lock wallpaper. Save an evening review and carry open items forward. Check the calendar rollover, quiet hours and old notification actions.
 

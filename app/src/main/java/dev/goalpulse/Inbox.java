@@ -50,6 +50,10 @@ final class Inbox {
             title=DailyEntry.clean(text.replaceAll("[\\p{Cc}\\u2028\\u2029]+"," "));
         }
         String key() { return project+"/"+id; }
+        boolean sameTask(Row other) {
+            return day.equals(other.day) && key().equals(other.key())
+                    && normal(title).equals(normal(other.title));
+        }
         boolean valid(LocalDate requested) {
             return requested.equals(day) && inbox(project) && id.matches("[A-Za-z0-9_-]{1,128}")
                     && !title.isEmpty();
@@ -88,10 +92,39 @@ final class Inbox {
         }
     }
 
+    // A suggestion is not a write target. Only an explicit confirmation may promote
+    // an existing local line to a link or submit an older checkmark.
+    static final class Match {
+        final Row remote;
+        final int index;
+        final boolean linked;
+        Match(Row remote,int index,boolean linked) {
+            this.remote=remote;
+            this.index=index;
+            this.linked=linked;
+        }
+
+        Link confirm(DailyEntry current,long revision,Match latest,List<Link> links) {
+            if (latest==null || latest.index!=index || latest.linked!=linked
+                    || !remote.sameTask(latest.remote) || !remote.valid(current.date)
+                    || current.revision!=revision || index<0 || index>=current.tasks.size()
+                    || !normal(current.tasks.items.get(index)).equals(normal(remote.title))) return null;
+            boolean found=false;
+            for (Link link:links) {
+                if (link.index!=index && !link.key().equals(remote.key())) continue;
+                if (link.index!=index || !link.key().equals(remote.key()) || link.queued) return null;
+                found=true;
+            }
+            if (found!=linked || (linked && !current.tasks.checked(index))) return null;
+            return new Link(remote.project,remote.id,index,current.tasks.checked(index));
+        }
+    }
+
     static final class Merge {
         final String plan;
         final Checklist tasks;
-        int added,finished,updated,skipped;
+        final Map<Integer,Match> matches=new HashMap<>();
+        int added,finished,updated,skipped,ambiguous;
         Merge(DailyEntry before,List<Link> links,List<Row> open,Set<String> completed) {
             List<String> names=new ArrayList<>(before.tasks.items);
             StringBuilder bits=new StringBuilder(before.tasks.checks);
@@ -105,12 +138,16 @@ final class Inbox {
             for (int i=0;i<names.size();i++) if (!attached.contains(i)) local.add(normal(names.get(i)));
             int length=String.join("\n",names).length();
             Set<String> live=new HashSet<>();
+            Map<String,Row> unique=new HashMap<>();
+            Set<String> repeated=new HashSet<>();
             for (Row row:open) {
                 if (!row.valid(before.date) || !live.add(row.key())) continue;
+                String name=normal(row.title);
+                if (unique.put(name,row)!=null) repeated.add(name);
                 Link l=index.get(row.key());
                 if (l==null) {
                     // Manual tasks are never silently turned into remote write targets.
-                    if (local.contains(normal(row.title))) continue;
+                    if (local.contains(name)) continue;
                     int extra=row.title.length()+(names.isEmpty()?0:1);
                     if (length+extra>DailyEntry.GOAL_LIMIT) {skipped++;continue;}
                     links.add(new Link(row.project,row.id,names.size(),false));
@@ -118,7 +155,7 @@ final class Inbox {
                     bits.append('0');
                     length+=extra;
                     added++;
-                } else if (l.index>=0 && !l.queued && !names.get(l.index).equals(row.title)) {
+                } else if (l.index>=0 && !l.queued && !normal(names.get(l.index)).equals(name)) {
                     int delta=row.title.length()-names.get(l.index).length();
                     if (length+delta>DailyEntry.GOAL_LIMIT) {skipped++;continue;}
                     names.set(l.index,row.title);
@@ -133,6 +170,29 @@ final class Inbox {
             }
             plan=String.join("\n",names);
             tasks=new Checklist(plan,bits.toString(),before.tasks.current);
+
+            // Compare the final list, including any renames. Don't guess when either
+            // side has duplicate names. Keep deleted and detached IDs detached.
+            Map<String,Integer> positions=new HashMap<>();
+            for (int i=0;i<names.size();i++) {
+                String name=normal(names.get(i));
+                positions.put(name,positions.containsKey(name)?-1:i);
+            }
+            for (Map.Entry<String,Row> pair:unique.entrySet()) {
+                String name=pair.getKey();
+                Row item=pair.getValue();
+                Integer pos=positions.get(name);
+                if (pos==null) continue;
+                if (pos<0 || repeated.contains(name)) {
+                    if (local.contains(name)) ambiguous++;
+                    continue;
+                }
+                Link l=index.get(item.key());
+                if (l==null && local.contains(name) && !attached.contains(pos))
+                    matches.put(pos,new Match(item,pos,false));
+                else if (l!=null && l.index==pos && !l.queued && tasks.checked(pos))
+                    matches.put(pos,new Match(item,pos,true));
+            }
         }
         boolean changed() { return added+finished+updated>0; }
     }
