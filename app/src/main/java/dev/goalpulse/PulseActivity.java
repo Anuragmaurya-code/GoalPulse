@@ -537,12 +537,12 @@ public final class PulseActivity extends Ui {
             render(true);
         });
         add(body,titles,4);
-        add(body,text("Hide the title to leave only the count and the message. Journal notes stay private.",14,SUB,false),0);
+        add(body,text("Hiding the title also hides the widget’s Complete button. Journal notes stay private.",14,SUB,false),0);
         add(body,label("PLACEMENT",MINT),20);
         String help=placed ? "Still seeing the old square? Long-press the widget and resize to one row, or remove and add the widget again."
                 : "You can also long-press the home screen and choose Widgets → GoalPulse.";
         add(body,text(help,14,SUB,false),8);
-        add(body,text(db.focus()?"The count includes this hour and any earlier gaps. Tap to open Today.":"Tap the widget to open Today.",14,SUB,false),12);
+        add(body,text(state.checklist!=null?"Your checklist drives the count and mood. Tap Complete to check off the displayed task, or tap the face to open Today.":"Tap the widget to open Today.",14,SUB,false),12);
     }
 
     private void requestWidget() {
@@ -612,7 +612,7 @@ public final class PulseActivity extends Ui {
         add(help, link("Open app settings", this::appSettings), 6);
         add(body, label("LOCAL STORAGE", MINT), 24);
         add(body, text("Everything is stored on this phone. Uninstalling clears your entries.", 14, SUB, false), 8);
-        add(body, text("GoalPulse 2.7.1   ·   No ads or accounts", 13, SUB, false), 16);
+        add(body, text("GoalPulse 2.8.0   ·   No ads or accounts", 13, SUB, false), 16);
     }
 
     private void setupBlock(String title, String state, String detail, String action, Runnable run, boolean ok) {

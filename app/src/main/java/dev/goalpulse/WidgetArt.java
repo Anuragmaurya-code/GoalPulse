@@ -45,6 +45,25 @@ final class WidgetArt {
         boolean compact=w<495;
         float left = compact?22:37, max = w - side - left + (terminal ? -6 : 15);
         if (expressive) max-=22;
+        if (state.checklist!=null) {
+            int tint=done?0xffffd17d:GREEN;
+            s.text(state.headline,left,64,fit(s,state.headline,max,50,true),true,tint);
+            float length=max-4;
+            s.line(left,87,length,0,7,0x44d6f5e3);
+            float completed=(state.total-state.remaining)/(float)state.total;
+            if (completed>0) s.line(left,87,length*completed,0,7,tint);
+            String title=done?"Mission complete":state.canComplete()?state.detail:"Open Today";
+            wrapped(s,title,left,143,max,41,state.canComplete()?2:3);
+            if (state.canComplete()) {
+                float span=Math.min(max,w*.50f-left);
+                float font=fit(s,"Complete",span-41,36,true);
+                s.disc(left+13,239,14,tint);
+                s.line(left+7,239,5,5,3,0xff092116);
+                s.line(left+12,244,8,-10,3,0xff092116);
+                s.text("Complete",left+37,239+font*.34f,font,true,tint);
+            }
+            return;
+        }
         boolean hasTitle = !state.detail.isEmpty();
         if (!done) {
             String n = String.valueOf(state.remaining);

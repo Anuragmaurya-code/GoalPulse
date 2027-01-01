@@ -21,7 +21,7 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private Store(Context c) {
-        super(c, "pulse.db", null, 4);
+        super(c, "pulse.db", null, 5);
         prefs = c.getSharedPreferences("settings", Context.MODE_PRIVATE);
         if (!prefs.getBoolean("staticLogo",false)) retireLegacyShortcut(c);
         if (prefs.contains("wall") || prefs.contains("lastBoard") || prefs.contains("theme")) {
@@ -59,12 +59,20 @@ final class Store extends SQLiteOpenHelper {
         addFocus(db);
         addActivities(db);
         addDaily(db);
+        addChecklist(db);
     }
 
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion<2) addFocus(db);
         if (oldVersion<3) addActivities(db);
         if (oldVersion<4) addDaily(db);
+        if (oldVersion<5) addChecklist(db);
+    }
+
+    private static void addChecklist(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE daily_log ADD COLUMN checks TEXT NOT NULL DEFAULT ''");
+        db.execSQL("ALTER TABLE daily_log ADD COLUMN selected INTEGER NOT NULL DEFAULT 0");
+        db.execSQL("ALTER TABLE daily_log ADD COLUMN revision INTEGER NOT NULL DEFAULT 0");
     }
 
     private static void addDaily(SQLiteDatabase db) {
@@ -74,11 +82,12 @@ final class Store extends SQLiteOpenHelper {
     }
 
     private static DailyEntry daily(Cursor c) {
-        return new DailyEntry(LocalDate.parse(c.getString(0)),c.getString(1),c.getString(2));
+        return new DailyEntry(LocalDate.parse(c.getString(0)),c.getString(1),c.getString(2),
+                c.getString(3),c.getInt(4),c.getLong(5));
     }
 
     DailyEntry daily(LocalDate day) {
-        try (Cursor c=getReadableDatabase().rawQuery("SELECT day,plan,completed FROM daily_log WHERE day=?",
+        try (Cursor c=getReadableDatabase().rawQuery("SELECT day,plan,completed,checks,selected,revision FROM daily_log WHERE day=?",
                 new String[]{day.toString()})) {
             return c.moveToFirst()?daily(c):new DailyEntry(day,"","");
         }
@@ -87,7 +96,7 @@ final class Store extends SQLiteOpenHelper {
     List<DailyEntry> dailyHistory(int limit) {
         List<DailyEntry> list=new ArrayList<>();
         try (Cursor c=getReadableDatabase().rawQuery(
-                "SELECT day,plan,completed FROM daily_log ORDER BY day DESC LIMIT ?",
+                "SELECT day,plan,completed,checks,selected,revision FROM daily_log ORDER BY day DESC LIMIT ?",
                 new String[]{Integer.toString(limit)})) {
             while (c.moveToNext()) list.add(daily(c));
         }
@@ -98,14 +107,34 @@ final class Store extends SQLiteOpenHelper {
         db.execSQL("INSERT OR IGNORE INTO daily_log(day) VALUES (?)",new String[]{day.toString()});
     }
 
+    // Invalidate pending widget and notification actions on every plan or status change.
+    private void plan(SQLiteDatabase db,LocalDate date,String text) {
+        DailyEntry previous=daily(date);
+        if (text.equals(previous.goal)) return;
+        Checklist tasks=previous.tasks.edit(text);
+        db.execSQL("UPDATE daily_log SET plan=?,checks=?,selected=?,revision=revision+1 WHERE day=?",
+                new Object[]{text,tasks.checks,tasks.current,date.toString()});
+    }
+
+    boolean updateTasks(DailyEntry entry,Checklist tasks) {
+        if (!entry.tasks.items.equals(tasks.items)) throw new IllegalArgumentException("Different plan");
+        ContentValues values=new ContentValues();
+        values.put("checks",tasks.checks);
+        values.put("selected",tasks.current);
+        values.put("revision",entry.revision+1);
+        return getWritableDatabase().update("daily_log",values,"day=? AND revision=?",
+                new String[]{entry.date.toString(),Long.toString(entry.revision)})==1;
+    }
+
     // Each date owns both fields. A review writes across dates without touching either neighbour.
     void saveDaily(DailyEntry entry) {
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
         try {
             ensureDay(db,entry.date);
-            db.execSQL("UPDATE daily_log SET plan=?, completed=? WHERE day=?",
-                    new String[]{entry.goal,entry.completed,entry.date.toString()});
+            plan(db,entry.date,entry.goal);
+            db.execSQL("UPDATE daily_log SET completed=? WHERE day=?",
+                    new String[]{entry.completed,entry.date.toString()});
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }
@@ -120,7 +149,7 @@ final class Store extends SQLiteOpenHelper {
             ensureDay(db,date);
             ensureDay(db,next.date);
             db.execSQL("UPDATE daily_log SET completed=? WHERE day=?",new String[]{day.completed,date.toString()});
-            db.execSQL("UPDATE daily_log SET plan=? WHERE day=?",new String[]{next.goal,next.date.toString()});
+            plan(db,next.date,next.goal);
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
     }

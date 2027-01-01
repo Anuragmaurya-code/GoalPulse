@@ -18,17 +18,22 @@ public final class ReminderReceiver extends BroadcastReceiver {
                             Instant.ofEpochMilli(due),ZoneId.systemDefault()))) Reminders.test(context);
             return;
         }
-        if (EveningAlert.DISMISSED.equals(intent.getAction())) {
+        boolean tasks=TaskActions.DISMISS.equals(intent.getAction());
+        if (tasks || EveningAlert.DISMISSED.equals(intent.getAction())) {
             // Let System UI finish removing the old card. Hold the broadcast while we
             // check for a concurrent save, without waiting for another alarm.
             PendingResult pending=goAsync();
             Context app=context.getApplicationContext();
             new Handler(Looper.getMainLooper()).postDelayed(()->{
-                try { EveningAlert.dismissed(app,intent); }
+                try {
+                    if (tasks) TaskActions.restore(app);
+                    else EveningAlert.dismissed(app,intent);
+                }
                 finally { pending.finish(); }
             },450L);
             return;
         }
+        TaskActions.apply(context,intent);
         Reminders.action(context, intent);
         Reminders.sync(context);
         ReportWallpaper.check(context,this);

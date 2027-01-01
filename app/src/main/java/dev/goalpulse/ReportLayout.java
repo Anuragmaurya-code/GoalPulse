@@ -1,34 +1,22 @@
 package dev.goalpulse;
 
-/** Coordinates for the band between the lock clock/weather and the notification stack. */
+/** A 20:9 lock screen has 984 design pixels between the small clock and notifications. */
 final class ReportLayout {
-    static final int WIDTH=1080, HEIGHT=672;
-    private static final int CARD_PADDING=78, PLAN_HEADER=59, DONE_HEADER=53, FOOTER=129;
+    static final int WIDTH=1080, HEIGHT=984, LIMIT=6;
+    static final int FIRST=150, HISTORY=264;
     final float scale, left, top;
-    final int textBudget;
+    final int history, stats;
 
     ReportLayout(int width,int height,boolean hourly) {
-        scale=Math.min(width/(float)WIDTH, height*.28f/HEIGHT);
+        scale=Math.min(width/(float)WIDTH,height*.41f/HEIGHT);
         left=(width-WIDTH*scale)/2;
-        top=height*.45f-HEIGHT*scale/2;
-        textBudget=HEIGHT-CARD_PADDING-PLAN_HEADER-DONE_HEADER-(hourly?FOOTER:0);
+        top=height*.18f;
+        stats=HEIGHT-(hourly?129:0);
+        history=stats-HISTORY;
     }
 
-    // Share spare space between sections after measuring the actual text. Short
-    // entries stay near the clock, while multi-line goals can use the entire band.
-    static final class Rows {
-        final int first, cardBottom, plan, done, stats;
-        Rows(int extra,int firstHeight,int planHeight,int doneHeight) {
-            int gap=Math.min(24,Math.max(0,extra)/5);
-            first=55+gap;
-            cardBottom=CARD_PADDING+firstHeight+2*gap;
-            plan=cardBottom+PLAN_HEADER+gap;
-            done=plan+planHeight+DONE_HEADER+gap;
-            stats=done+doneHeight+gap;
-        }
-    }
-
-    Rows arrange(int first,int plan,int done) {
-        return new Rows(textBudget-first-plan-done,first,plan,done);
+    int rowHeight(int count) {
+        int available=history-FIRST-(count>LIMIT?52:16);
+        return available/Math.max(1,Math.min(LIMIT,count));
     }
 }

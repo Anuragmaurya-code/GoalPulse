@@ -25,6 +25,9 @@ public final class GoalWidget extends AppWidgetProvider {
     private static final String ROTATE = "dev.goalpulse.WIDGET_REFRESH";
 
     static WidgetState snapshot(Store db, List<Goal> goals, LocalDateTime now) {
+        DailyEntry daily=db.daily(now.toLocalDate());
+        if (db.started() && daily.tasks.size()>0)
+            return WidgetState.tasks(daily,db.prefs.getBoolean(SHOW_NAME,true),style(db));
         if (db.started() && db.focus()) return WidgetState.focus(db.focusDay(now),db.prefs.getBoolean(SHOW_NAME,true),style(db));
         return WidgetState.read(goals, now, goal -> {
             Store.Entry entry = db.entry(goal.id, goal.key(now));
@@ -74,7 +77,7 @@ public final class GoalWidget extends AppWidgetProvider {
         List<Goal> goals = db.goals();
         WidgetState state = snapshot(db, goals, now);
         // Cosmetic refreshes never wake the phone or require precise-alarm permission.
-        boolean hasSchedule = db.focus() && db.started();
+        boolean hasSchedule = db.started() && (db.focus() || state.checklist!=null);
         for (Goal g : goals) if (g.enabled) { hasSchedule = true; break; }
         if (hasSchedule) {
             long time = state.nextVisualUpdate(now).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -97,6 +100,13 @@ public final class GoalWidget extends AppWidgetProvider {
                     : WidgetCanvas.render(c, state, ratio));
             views.setContentDescription(R.id.face, state.description());
             views.setOnClickPendingIntent(R.id.face, click);
+            if (!compact) {
+                views.setViewVisibility(R.id.checkTask,state.canComplete()?android.view.View.VISIBLE:android.view.View.GONE);
+                if (state.canComplete()) {
+                    views.setContentDescription(R.id.checkTask,"Complete "+state.detail);
+                    views.setOnClickPendingIntent(R.id.checkTask,TaskActions.complete(c,state.checklist));
+                }
+            }
             manager.updateAppWidget(id, views);
         }
     }

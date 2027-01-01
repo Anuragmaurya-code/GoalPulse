@@ -4,27 +4,26 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 
-/** A report always compares one calendar day's plan and outcome with the next goal. */
+/** The checklist rolls at midnight. The original hourly report still closes at 10 PM. */
 final class DayReport {
     static final LocalTime AT=DailyEntry.REVIEW, REAPPLY=LocalTime.of(9,0);
     static final int UNLOGGED=-1;
     final LocalDateTime at;
-    final String goal, planned, completed, nextGoal;
-    final boolean evening, hourly;
+    final String goal;
+    final DailyEntry yesterday, today;
+    final boolean hourly;
     final int productive, personal, wasted, unlogged, percent;
     final int[] hours;
 
-    DayReport(FocusDay day, LocalDateTime now, DailyEntry previous, DailyEntry next, boolean hourly) {
+    DayReport(FocusDay day, LocalDateTime now, DailyEntry yesterday, DailyEntry today, boolean hourly) {
         at=cutoff(now);
-        if (!day.date.equals(previous.date) || !day.date.equals(at.toLocalDate())
-                || !next.date.equals(day.date.plusDays(1)) || day.hour!=at.getHour())
+        if (!day.date.equals(at.toLocalDate()) || day.hour!=at.getHour()
+                || !today.date.equals(now.toLocalDate()) || !yesterday.date.equals(today.date.minusDays(1)))
             throw new IllegalArgumentException("Report dates do not match");
-        evening=now.toLocalDate().equals(day.date);
+        this.yesterday=yesterday;
+        this.today=today;
         this.hourly=hourly;
         goal=hourly?day.goal:"Daily goals";
-        planned=previous.goal;
-        completed=previous.completed;
-        nextGoal=next.goal;
         productive=day.productive;
         personal=day.personal;
         wasted=day.wasted;

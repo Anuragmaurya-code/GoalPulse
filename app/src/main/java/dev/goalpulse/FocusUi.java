@@ -74,6 +74,7 @@ final class FocusUi {
         FocusDay day=db.focusDay(now);
         a.heading(day.date.format(DAY).toUpperCase(Locale.ENGLISH),day.goal);
         QuietSettings.status(a,now);
+        a.daily.today(day.date);
         LinearLayout hero=a.card(14);
         LinearLayout top=a.row();
         a.add(hero,top,0);
@@ -100,7 +101,6 @@ final class FocusUi {
         else if (!Reminders.exact(a))
             a.add(a.body,a.button("Timing is approximate  ·  Set up",0xff392b22,AMBER,a::exactSettings),10);
 
-        a.daily.today(day.date);
         LinearLayout summary=a.row();
         a.add(a.body,summary,22);
         a.flex(summary,a.label("TODAY",SUB));
@@ -224,7 +224,7 @@ final class FocusUi {
         a.pad(box,20,12);
         a.add(box,a.label(day.format(DAY).toUpperCase(Locale.ENGLISH),MINT),2);
         a.add(box,a.text(FocusDay.range(hour),25,TEXT,true),6);
-        String plan=db.daily(day).goal;
+        String plan=db.daily(day).tasks.active();
         if (!plan.isEmpty()) {
             TextView daily=a.text(plan,14,SUB,false);
             daily.setMaxLines(2);
@@ -308,13 +308,13 @@ final class FocusUi {
             });
             a.add(card,repeat,6);
             a.add(card,a.text("The current reminder stays in your notification panel. Save the hour to stop repeats. They end when the next hour begins.",14,SUB,false),4);
-            CheckBox progress=a.check("Ongoing progress notification",db.prefs.getBoolean("board",true));
-            progress.setOnCheckedChangeListener((v,state)->{
-                db.prefs.edit().putBoolean("board",state).apply(); Reminders.sync(a);
-            });
-            a.add(card,progress,2);
-            a.add(card,a.text("Show a separate, quiet summary until your 11 PM report.",14,SUB,false),4);
         }
+        CheckBox progress=a.check("Ongoing progress notification",db.prefs.getBoolean("board",true));
+        progress.setOnCheckedChangeListener((v,state)->{
+            db.prefs.edit().putBoolean("board",state).apply(); Reminders.sync(a);
+        });
+        a.add(card,progress,2);
+        a.add(card,a.text("Show the next task with Complete and Next task. Without a plan, show hourly progress until 11 PM.",14,SUB,false),4);
         a.add(card,a.text(focus?"Your separate goals are saved with their alerts paused.":"Your hourly timeline is paused. All saved entries stay in Journal.",14,SUB,false),10);
         a.add(card,a.secondary(focus?"Use separate goals":"Use hourly focus",()->{
             new AlertDialog.Builder(a).setTitle(focus?"Switch to separate goals?":"Switch to hourly focus?")

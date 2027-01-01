@@ -69,20 +69,30 @@ final class DailyUi {
         }
     }
 
+    private int flash=-1;
+
     void today(LocalDate day) {
         DailyEntry entry=db.daily(day);
+        Checklist tasks=entry.tasks;
         LocalDate pending=db.pendingReview(LocalDateTime.now());
-        LinearLayout box=a.card(12);
-        LinearLayout line=a.row();
+        LinearLayout box=a.card(12), line=a.row();
         a.add(box,line,0);
-        a.flex(line,a.label("TODAY’S GOAL",MINT));
-        TextView change=a.link(entry.goal.isEmpty()?"Set goal":"Edit goal",()->edit(day,false,null));
-        a.put(line,change,WRAP,WRAP,0,0);
-        if (!entry.goal.isEmpty()) {
-            TextView title=a.text(entry.goal,17,TEXT,true);
-            title.setMaxLines(3);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            a.add(box,title,0);
+        int accent=tasks.complete()?0xffffd17d:MINT;
+        a.flex(line,a.label(tasks.complete()?"MISSION COMPLETE":"TODAY’S TASKS",accent));
+        a.put(line,a.link(tasks.size()==0?"Add tasks":"Edit tasks",()->edit(day,false,null)),WRAP,WRAP,0,0);
+        if (tasks.size()==0) {
+            a.add(box,a.text("Add one task per line. Check them off as you go.",15,SUB,false),2);
+        } else {
+            LinearLayout count=a.row();
+            a.add(box,count,0);
+            a.flex(count,a.text(tasks.done+" of "+tasks.size()+" done",21,TEXT,true));
+            a.put(count,a.text(tasks.percent()+"%",19,accent,true),WRAP,WRAP,0,0);
+            android.widget.ProgressBar bar=new android.widget.ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
+            bar.setMax(tasks.size());
+            bar.setProgress(tasks.done);
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            a.put(box,bar,MATCH,a.dp(10),7,0);
+            for (int i=0;i<tasks.size();i++) task(box,entry,i,true);
         }
         a.divider(box,10);
         boolean done=entry.reviewedWith(db.daily(day.plusDays(1)));
@@ -92,9 +102,60 @@ final class DailyUi {
         a.add(box,a.link(caption+"   ›",()->edit(target,true,null)),4);
     }
 
+    private void task(LinearLayout box,DailyEntry entry,int index,boolean live) {
+        Checklist list=entry.tasks;
+        boolean checked=list.checked(index), selected=index==list.current && live;
+        android.widget.CheckBox tick=a.check(list.items.get(index),checked);
+        tick.setTextColor(checked?SUB:selected?MINT:TEXT);
+        tick.setTypeface(android.graphics.Typeface.DEFAULT,selected?1:0);
+        tick.setPadding(a.dp(6),a.dp(6),a.dp(8),a.dp(6));
+        if (selected) tick.setBackground(a.shape(ACTIVE,0xff335d42,10));
+        if (checked) tick.setPaintFlags(tick.getPaintFlags()|android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+        tick.setOnClickListener(v->{
+            if (entry.date.isAfter(LocalDate.now()) || (live && !entry.date.equals(LocalDate.now()))) {
+                a.toast("The date changed. Check the task in your journal.");
+            } else if (db.updateTasks(entry,list.toggle(index))) {
+                if (live) flash=index;
+                ReportWallpaper.check(a,null);
+            } else a.toast("Your checklist changed. Try again.");
+            a.changed();
+            flash=-1;
+        });
+        a.add(box,tick,4);
+        if (live && flash==index) {
+            tick.setAlpha(.4f);
+            tick.setTranslationX(a.dp(5));
+            tick.animate().alpha(1).translationX(0).setDuration(230).start();
+        }
+    }
+
+    private void comparison(LocalDate today) {
+        LinearLayout box=a.card(12), columns=a.row();
+        columns.setBaselineAligned(false);
+        columns.setGravity(android.view.Gravity.TOP);
+        a.add(box,columns,0);
+        for (int i=0;i<2;i++) {
+            Checklist list=db.daily(today.minusDays(1-i)).tasks;
+            if (i==1) a.gap(columns,14);
+            LinearLayout col=a.col();
+            a.flex(columns,col);
+            a.add(col,a.label(i==0?"YESTERDAY":"TODAY",i==0?SUB:MINT),0);
+            a.add(col,a.text(list.size()==0?"No tasks":list.count()+" done",18,TEXT,true),8);
+            for (int j:list.visible(6)) {
+                boolean checked=list.checked(j);
+                TextView t=a.text((checked?"✓  ":"○  ")+list.items.get(j),14,checked?MINT:SUB,false);
+                t.setMaxLines(2);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                a.add(col,t,9);
+            }
+            if (list.size()>6) a.add(col,a.text("+"+(list.size()-6)+" more",13,SUB,false),8);
+        }
+    }
+
     void history() {
         LocalDate today=LocalDate.now();
         LocalDate due=db.pendingReview(LocalDateTime.now());
+        comparison(today);
         if (due!=null) a.add(a.body,a.primary("Finish "+due.format(DAY)+" check-in",()->edit(due,true,null)),14);
         if (!today.equals(due)) a.add(a.body,a.secondary("Evening check-in",()->edit(today,true,null)),12);
         List<DailyEntry> history=db.dailyHistory(a.pageSize+1);
@@ -116,11 +177,28 @@ final class DailyUi {
                 e.date.equals(today.minusDays(1))?"Yesterday":e.date.format(DAY);
         a.flex(line,a.text(label,19,TEXT,true));
         a.put(line,a.link("Edit",()->edit(e.date,false,null)),WRAP,WRAP,0,0);
-        a.add(box,a.label("GOAL   /   "+e.date,MINT),4);
-        a.add(box,a.text(e.goal.isEmpty()?"No goal recorded":e.goal,16,e.goal.isEmpty()?SUB:TEXT,false),6);
-        if (!e.date.isAfter(today)) {
-            a.add(box,a.label("COMPLETED",SUB),14);
-            a.add(box,a.text(e.completed.isEmpty()?"No result recorded":e.completed,16,e.completed.isEmpty()?SUB:TEXT,false),6);
+        if (e.tasks.size()==0) a.add(box,a.text("No tasks planned",15,SUB,false),5);
+        else if (e.date.isAfter(today)) a.add(box,a.text(e.goal,16,TEXT,false),6);
+        else {
+            a.add(box,a.label(e.tasks.count()+" DONE   /   "+e.date,MINT),4);
+            for (int i=0;i<e.tasks.size();i++) task(box,e,i,false);
+        }
+        if (!e.completed.isEmpty() && !e.completed.equalsIgnoreCase("null")) {
+            a.add(box,a.label("REVIEW",SUB),12);
+            a.add(box,a.text(e.completed,16,TEXT,false),6);
+        }
+    }
+
+    private void carry(LocalDate from) {
+        String draft=goal.getText().toString();
+        String merged=db.daily(from).tasks.carryInto(draft);
+        if (merged.length()>DailyEntry.GOAL_LIMIT) {
+            a.toast("Shorten the list before adding more tasks.");
+        } else if (merged.equals(draft.trim())) {
+            a.toast("All unfinished tasks are already on your list.");
+        } else {
+            goal.setText(merged);
+            goal.setSelection(merged.length());
         }
     }
 
@@ -169,20 +247,43 @@ final class DailyUi {
         LinearLayout box=a.col();
         a.pad(box,21,16);
         a.add(box,a.label(testing?"TEST   /   PRACTICE ONLY":date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),0);
-        a.add(box,a.text(evening?"Evening check-in":"Daily goal",24,TEXT,true),7);
+        a.add(box,a.text(evening?"Evening check-in":"Daily tasks",24,TEXT,true),7);
         if (testing) a.add(box,a.text("Try both fields. Your journal and wallpaper will stay unchanged.",14,SUB,false),8);
         if (evening && !day.goal.isEmpty()) {
-            a.add(box,a.label("PLANNED",SUB),16);
-            a.add(box,a.text(day.goal,16,TEXT,false),5);
+            a.add(box,a.label(day.tasks.count()+" DONE",MINT),16);
+            for (int i=0;i<day.tasks.size();i++) {
+                boolean done=day.tasks.checked(i);
+                a.add(box,a.text((done?"✓  ":"○  ")+day.tasks.items.get(i),15,done?MINT:SUB,false),6);
+            }
         }
-        goal=a.field(state==null?target.goal:state.getString("dailyGoal"),"What will you focus on?",DailyEntry.GOAL_LIMIT,2);
+        goal=a.field(state==null?target.goal:state.getString("dailyGoal"),"One task per line",DailyEntry.GOAL_LIMIT,evening?3:4);
         result=a.field(state==null?day.completed:state.getString("dailyResult"),"What did you finish?",DailyEntry.RESULT_LIMIT,2);
-        if (evening) completed(box,day.date);
-        a.add(box,a.label("GOAL   /   "+target.date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),17);
+        if (evening) {
+            completed(box,day.date);
+            if (day.tasks.done>0) a.add(box,a.link("Use checked tasks",()->{
+                String notes=String.join("\n",db.daily(date).tasks.matching(true));
+                if (!DailyEntry.clean(result.getText().toString()).isEmpty()) {
+                    a.toast("Your result already has text.");
+                } else if (notes.length()>DailyEntry.RESULT_LIMIT) {
+                    a.toast("Write a short summary of your completed tasks.");
+                } else {
+                    result.setText(notes);
+                    result.setSelection(notes.length());
+                }
+            }),2);
+        }
+        a.add(box,a.label("TASKS   /   "+target.date.format(DAY).toUpperCase(Locale.ENGLISH),MINT),17);
+        a.add(box,a.text("One task per line. Press Enter to start another.",14,SUB,false),6);
         a.add(box,goal,8);
+        LocalDate from=target.date.minusDays(1);
+        if (!testing && !from.isAfter(LocalDate.now())) {
+            Checklist source=db.daily(from).tasks;
+            if (source.size()>source.done)
+                a.add(box,a.link("Carry unfinished tasks from "+from.format(DAY),()->carry(from)),4);
+        }
         if (!evening && !future) completed(box,day.date);
         if (!testing && ReportWallpaper.enabled(db))
-            a.add(box,a.text("These entries appear on your lock screen. Keep private details in hourly notes.",13,SUB,false),12);
+            a.add(box,a.text("Task titles are visible on your lock screen. Keep private details in hourly notes.",13,SUB,false),12);
         ScrollView scroller=new ScrollView(a);
         scroller.addView(box);
         dialog=new AlertDialog.Builder(a).setView(scroller).setNegativeButton("Cancel",null)
@@ -190,17 +291,29 @@ final class DailyUi {
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String plan=DailyEntry.clean(goal.getText().toString());
             String finished=DailyEntry.clean(result.getText().toString());
-            if ((evening || !day.completed.isEmpty()) && finished.isEmpty()) {
+            if ((evening || (!day.completed.isEmpty() && !day.completed.equalsIgnoreCase("null"))) && finished.isEmpty()) {
                 result.setError("Write what you completed"); result.requestFocus(); return;
             }
-            if (plan.isEmpty() && (evening || !day.goal.isEmpty() || finished.isEmpty())) {
-                goal.setError("Write a goal"); goal.requestFocus(); return;
+            if (plan.isEmpty() && (evening || (day.goal.isEmpty() && finished.isEmpty()))) {
+                goal.setError("Add at least one task"); goal.requestFocus(); return;
             }
             if (testing) {
                 EveningAlert.stopTest(a,db,until);
                 dialog.dismiss();
                 a.render(true);
                 a.toast("Test complete. Your journal is unchanged.");
+                return;
+            }
+            if (plan.isEmpty() && !day.goal.isEmpty()) {
+                new AlertDialog.Builder(a).setTitle("Remove all tasks for this day?")
+                        .setMessage("This clears the checklist and its ticks. Your hourly entries stay intact.")
+                        .setNegativeButton("Cancel",null)
+                        .setPositiveButton("Remove tasks",(alert,which)->{
+                            db.saveDaily(new DailyEntry(date,"",finished));
+                            dialog.dismiss();
+                            a.changed();
+                            ReportWallpaper.edited(a,date,date);
+                        }).show();
                 return;
             }
             if (evening) db.saveReview(date,finished,plan);

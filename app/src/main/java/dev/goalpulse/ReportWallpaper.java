@@ -37,8 +37,8 @@ final class ReportWallpaper {
 
     private static DayReport report(Store db,LocalDateTime now) {
         LocalDateTime end=DayReport.cutoff(now);
-        LocalDate date=end.toLocalDate();
-        return new DayReport(db.focusDay(end),now,db.daily(date),db.daily(date.plusDays(1)),db.focus());
+        LocalDate date=now.toLocalDate();
+        return new DayReport(db.focusDay(end),now,db.daily(date.minusDays(1)),db.daily(date),db.focus());
     }
 
     static void hourChanged(Context c,LocalDate date) {
@@ -48,7 +48,7 @@ final class ReportWallpaper {
     static void edited(Context c,LocalDate first,LocalDate last) {
         Store db=Store.get(c);
         if (!enabled(db)) return;
-        LocalDate shown=DailyEntry.latest(LocalDateTime.now());
+        LocalDate shown=LocalDate.now().minusDays(1);
         if (last.isBefore(shown) || first.isAfter(shown.plusDays(1))) return;
         SharedPreferences p=db.prefs;
         p.edit().putInt(REV,p.getInt(REV,0)+1).apply();
@@ -59,7 +59,8 @@ final class ReportWallpaper {
         Store db=Store.get(context);
         if (!db.started() || !enabled(db)) return;
         LocalDateTime now=LocalDateTime.now();
-        String key="compact/"+DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus();
+        String key="tasks/"+DayReport.slot(now)+"/"+db.prefs.getInt(REV,0)+"/"+db.focus()
+                +"/"+db.daily(now.toLocalDate()).revision+"/"+db.daily(now.toLocalDate().minusDays(1)).revision;
         if (key.equals(db.prefs.getString(SLOT,"")) || key.equals(inFlight)) return;
         DayReport data=report(db,now);
         inFlight=key;
@@ -136,7 +137,7 @@ final class ReportWallpaper {
             Reminders.sync(a);
         });
         a.add(card,enabled,6);
-        a.add(card,a.text("Show your plan, results and next goal. Updates now, after edits, at 10 PM, midnight and 9 AM. Anyone can see this text. Hourly notes stay private.",14,SUB,false),5);
+        a.add(card,a.text("Show today’s checklist and yesterday’s results. Updates after each change, at 10 PM, midnight and 9 AM. Task titles are visible on your lock screen. Hourly notes stay private.",14,SUB,false),5);
         a.add(card,a.secondary("Preview & test wallpaper",()->preview(a)),13);
         String status=prefs.getString(STATUS,"");
         if (!status.isEmpty()) a.add(card,a.text(status,13,SUB,false),8);
@@ -147,12 +148,12 @@ final class ReportWallpaper {
         Point screen=dimensions(a);
         LinearLayout box=a.col();
         a.pad(box,18,8);
-        int height=Math.min(a.dp(480),Math.round(a.getResources().getDisplayMetrics().heightPixels*.55f));
+        int height=Math.min(a.dp(540),Math.round(a.getResources().getDisplayMetrics().heightPixels*.64f));
         int width=Math.round(height*(screen.x/(float)screen.y));
         ImageView preview=new ImageView(a);
         preview.setImageBitmap(ReportArt.render(report,width,height));
-        preview.setContentDescription(report.goal+". Planned "+report.planned+". Completed "+report.completed+
-                ". Next goal "+report.nextGoal);
+        preview.setContentDescription("Today "+report.today.tasks.count()+". "+report.today.goal
+                +". Yesterday "+report.yesterday.tasks.count()+". "+report.yesterday.goal);
         a.put(box,preview,MATCH,height,0,0);
         a.add(box,a.text("Apply now changes only the lock screen. Long entries are shortened here. The full text stays in Journal.",14,SUB,false),12);
         ScrollView scroller=new ScrollView(a);

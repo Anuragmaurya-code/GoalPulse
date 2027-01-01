@@ -86,6 +86,7 @@ final class Reminders {
         // Clear GoalPulse's existing cards, including progress and delayed tests.
         // Journal dates, wallpaper refreshes and widgets keep running while muted.
         if (muted) c.getSystemService(NotificationManager.class).cancelAll();
+        boolean showingTasks=TaskActions.sync(c,db,now,notify,quiet);
         LocalDateTime wake=EveningAlert.sync(c,db,now,notify,quiet);
         if (db.started()) {
             wake=earlier(wake,quiet.nextChange(now));
@@ -100,7 +101,7 @@ final class Reminders {
                 for (Goal g:db.goals()) cancel(c,g.id);
                 db.prefs.edit().putBoolean("runningFocus",true).apply();
             }
-            if (active) FocusAlerts.sync(c,db,now,plan,quiet);
+            if (active) FocusAlerts.sync(c,db,now,plan,quiet,showingTasks);
             else FocusAlerts.clear(c);
             MissedFloat.sync(c);
             GoalWidget.refresh(c);

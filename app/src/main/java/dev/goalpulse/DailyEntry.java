@@ -7,14 +7,26 @@ import java.time.LocalTime;
 /** Goals are keyed by the day they belong to, even when written the night before. */
 final class DailyEntry {
     static final LocalTime REVIEW = LocalTime.of(22,0);
-    static final int GOAL_LIMIT = 200, RESULT_LIMIT = 400;
+    static final int GOAL_LIMIT = 2000, RESULT_LIMIT = 400;
     final LocalDate date;
     final String goal, completed;
+    final Checklist tasks;
+    final long revision;
 
     DailyEntry(LocalDate date, String goal, String completed) {
+        this(date,goal,completed,"",0,0);
+    }
+
+    DailyEntry(LocalDate date,String goal,String completed,String marks,int current,long revision) {
         this.date = date;
+        this.revision=revision;
         this.goal = clean(goal);
         this.completed = clean(completed);
+        tasks=new Checklist(this.goal,marks,current);
+    }
+
+    boolean accepts(LocalDate today,long version,int item) {
+        return date.equals(today) && revision==version && item>=0 && tasks.current==item;
     }
 
     static String clean(String text) {

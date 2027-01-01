@@ -15,7 +15,8 @@ import java.time.ZoneId;
 final class FocusAlerts {
     static final String OPEN="dev.goalpulse.OPEN_HOUR";
     static final String REPEAT="repeatFocus";
-    private static final String BOARD="focus_board", SENT="focusSent";
+    static final String BOARD="focus_board";
+    private static final String SENT="focusSent";
     private static final String SLOT="focusSlot", START="focusFirstSlot";
     private static final int ALERT_ID=-21, BOARD_ID=-22;
 
@@ -62,7 +63,7 @@ final class FocusAlerts {
                 GoalWidget.style(db).companion());
     }
 
-    static void sync(Context c,Store db,LocalDateTime now,FocusReminder plan,QuietHours quiet) {
+    static void sync(Context c,Store db,LocalDateTime now,FocusReminder plan,QuietHours quiet,boolean showingTasks) {
         NotificationManager manager=c.getSystemService(NotificationManager.class);
         FocusDay d=plan.day;
         boolean report=plan.report;
@@ -95,13 +96,13 @@ final class FocusAlerts {
         } else manager.cancel(ALERT_ID);
         db.prefs.edit().putString(SENT,d.stamp()).putInt(SLOT,plan.slot)
                 .putInt(START,plan.firstSlot).apply();
-        if (report || !db.prefs.getBoolean("board",true)) {
+        if (showingTasks || report || !db.prefs.getBoolean("board",true)) {
             manager.cancel(BOARD_ID);
             return;
         }
 
-        NotificationChannel board=new NotificationChannel(BOARD,"Hourly progress",NotificationManager.IMPORTANCE_LOW);
-        board.setDescription("Quiet progress card during the day");
+        NotificationChannel board=new NotificationChannel(BOARD,"Goal progress",NotificationManager.IMPORTANCE_LOW);
+        board.setDescription("Your next task or hourly summary");
         board.setSound(null,null);
         manager.createNotificationChannel(board);
         int target=d.latestOpen();

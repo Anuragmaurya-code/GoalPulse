@@ -11,6 +11,16 @@ An offline Android app for answering one question each hour. **How did you spend
 3. Tap **Test now** or **Test in 1 min** in Settings. For a pop-up on an unlocked phone, enable floating notifications for the **Goal reminders** channel. Device settings, notification permissions and Do Not Disturb can affect delivery.
 4. Open **Widget → Add 2 × 1 widget**, or long-press the launcher and select **Widgets → GoalPulse**.
 
+## Daily checklist
+
+Open **Today → Add tasks** and enter one task per line. Use **Edit tasks** to split an older single-line plan or change the order. Old plans and review notes stay on the device. Existing lines start unchecked on upgrade. Changing the order preserves ticks on unchanged lines, including repeated titles. A rewritten task starts unchecked.
+
+- Tap a checkbox to finish a task or reopen it. The highlighted row shows the current task. A task tick never logs an hour.
+- Expand the ongoing progress notification. **Complete** checks the displayed task. **Next task** cycles through the unfinished items without completing them. A date and revision check protects against stale taps. Quiet hours and **Settings → Ongoing progress notification** still apply.
+- The home widget shows progress and reacts to task completion. On a full card, tap **Complete** to check the displayed task. Tap the face to open Today. The small portrait and widgets with hidden names open Today.
+- **Journal → Daily** compares yesterday and today side by side. Use the dated entries below to correct a checkmark or edit a plan and review.
+- At 10 PM, the evening check-in lists your results. Write a summary or tap **Use checked tasks**, then enter the next day’s tasks. **Carry unfinished tasks** adds only missing items to the draft. Review the draft before saving. Tomorrow stays separate until midnight.
+
 ## Hourly focus
 
 There are 17 check-ins every day, on the hour from 7 AM through 11 PM in the phone’s local time. Each prompt refers to the preceding hour. The 7 AM check-in is for 6–7 AM.
@@ -40,7 +50,7 @@ The mute covers progress cards, floating reminders, separate goals and the eveni
 
 - At 5 PM the app asks about 4–5 PM. While that entry is open, your companion follows up at 5:05, 5:10 and every five minutes through 5:55. His portrait and message change on the same notification. Saving at 5:08 cancels the follow-ups from 5:10 onward.
 - At 6 PM the new check-in takes over. The old one stays in **Today → Missed** until midnight. A delayed wake sends at most one current alert. Turn off repeats to receive just the hourly prompts.
-- **Settings → Ongoing progress notification** controls a separate quiet summary. Expand it to see the next scheduled reminder. The summary can stay visible after you log an hour.
+- **Settings → Ongoing progress notification** controls the quiet task card. With no daily plan, it shows the hourly summary instead.
 - At 11 PM the last reminder includes your daily report. Saving 11 PM stops retries and leaves the updated report available. Midnight clears the notification and starts a new day.
 
 Android controls floating banners. They appear briefly on unlocked phones. GoalPulse requests an ongoing notification in the notification panel while an hour is open. Android 14 and later can let you swipe it away. A swipe does not log time or stop the next reminder. Power saving and deep sleep can delay or skip five-minute alerts, even with precise alarm access. See [Android notification behaviour](https://developer.android.com/develop/ui/compose/notifications) and [Doze limits](https://developer.android.com/training/monitoring-device-state/doze-standby).
@@ -56,9 +66,9 @@ Open **Settings → Floating reminder → Allow display over other apps**. Choos
 
 ## Daily journal
 
-At 10 PM local time, an ongoing notification opens the evening check-in. Write what you completed today and set one goal for tomorrow. Both fields need text. You can also finish early from **Today → Evening check-in**. Logging an hour or opening the notification leaves the review pending.
+At 10 PM local time, an ongoing notification opens the evening check-in. Write what you completed today and plan tomorrow’s checklist. Both fields need text. You can also finish early from **Today → Evening check-in**. Logging an hour or opening the notification leaves the review pending.
 
-- **Today → Set goal** or **Edit goal** lets you change the current day without renaming your main goal. The daily goal appears when logging an hour.
+- **Today → Add tasks** or **Edit tasks** lets you change the current day without renaming your main goal. The daily goal appears when logging an hour.
 - **Journal → Daily** groups plans and results by date and lets you edit them later. An unfinished evening still refers to its original date after midnight. If several evenings are pending, the latest appears first.
 - The evening reminder stays pending until both fields are saved. It requests protection from **Clear all**. [Android 14 and newer](https://developer.android.com/about/versions/14/behavior-changes-all#non-dismissable-notifications) can still allow a swipe while unlocked. When Android reports a dismissal, GoalPulse checks the journal again and quietly restores an unfinished reminder. Quiet hours still apply. Android notification permissions and battery limits can affect delivery.
 
@@ -72,17 +82,13 @@ The practice card has its own five-minute limit and **Stop test** button. It lea
 
 ## Lock screen report
 
-During the day, the green panel shows **today’s goal**. Below it you’ll see **yesterday’s goal** and **what you completed**. The dates tell you which day each entry belongs to. Productive hours, the percentage and the hourly strip sit below the journal.
+Enable **Settings → 10 PM report + 9 AM refresh**. Use **Preview & test wallpaper → Apply now** to try a single update. The home wallpaper stays unchanged.
 
-When one goal is short, the other can use more lines. The layout reserves space above the goals for the clock and weather and below the report for notifications. A larger clock or an expanded notification can still cover part of the report.
+Today’s checklist starts below a compact clock. Up to six rows fit above yesterday’s completed and unfinished columns. Longer lists keep the current task in view and show how many more there are. Open Today for full titles. At 100%, the progress ring and heading turn gold.
 
-Enable **Settings → 10 PM report + 9 AM refresh** for automatic updates. Existing enabled installations keep this preference. **Preview & test wallpaper → Apply now** lets you test the lock screen without changing the schedule. The home wallpaper stays untouched.
+The lock wallpaper is an image. Use Today, the notification or widget to check a task and the app redraws the image. A large clock or expanded notifications may cover it. Task names can be read by anyone holding the phone. Hourly notes stay private.
 
-- At **10 PM**, the report shows today's plan and results alongside tomorrow's goal.
-- At **midnight**, the labels switch to yesterday and today. The report includes late check-ins through 11 PM.
-- At **9 AM**, GoalPulse rebuilds the wallpaper from the latest entries. Saving a relevant edit also refreshes it. When a wake-up is late, only the current report is applied.
-
-Daily text, your main goal and hourly totals can be seen by anyone holding your phone. Hourly notes and individual activity names stay private. Longer entries are shortened only on the wallpaper. Separate goals mode shows the dated journal without hourly metrics. Turning updates off leaves the last image in place until you change it.
+Automatic updates run on edits, at **10 PM**, **midnight** and **9 AM**. The checklist changes dates only at midnight. The hourly strip retains the existing report schedule, colours, time totals and productivity percentage.
 
 ## Widget
 
@@ -96,7 +102,7 @@ There is one 2 × 1 widget. The artwork fills its slot, including older square p
 | Kanye West | Monochrome portraits with short excerpts from his 2018 posts. |
 | Terminal | A grid that fills with progress. |
 
-In hourly focus, the count is the number of open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
+With a daily checklist the count tracks tasks. Without one, the hourly focus count tracks open check-ins. The progress bar shows the fraction of elapsed slots logged. Doom and Voldemort react to unlogged hours, productive streaks and the activity you select. The launcher chooses exact sizing. Long names may be shortened.
 
 ### App icon
 
@@ -144,6 +150,8 @@ The checks exercise daily and interval resets, timing boundaries, late wake-ups,
 For layout regression checks, run `./tools/render-preview.sh` with ImageMagick installed. It checks all five styles at thirteen widths, including hidden titles, long names and three-digit counts. The desktop renders are written to `app/build/checks`. Android fonts and launcher spacing can differ.
 
 ### Device checks
+
+- Upgrade from 2.7.1 with a saved goal. Edit the plan into several lines. Tick, reorder, switch the current task, undo, and verify the journal, widget and lock wallpaper. Save an evening review and carry open items forward. Check the calendar rollover, quiet hours and old notification actions.
 
 - Upgrade from 2.7.0 and try the evening test. Swipe while unlocked, cancel the form, retry with one field and finish with both. Verify that a pending real review survives the practice session, returns after quiet hours and clears only when saved. Check the test also expires on its own.
 - Upgrade from 2.6.1 and check that quiet hours are Off. Pick Once for 7–9 AM. Verify that the reminder and progress cards disappear, the 9 AM check-in returns, and the setting turns Off. Try a Daily range across midnight and confirm that you can still log entries.

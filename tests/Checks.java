@@ -370,29 +370,82 @@ public class Checks {
             int width=screen[0], height=screen[1];
             for (boolean hourly:new boolean[]{false,true}) {
                 ReportLayout frame=new ReportLayout(width,height,hourly);
-                eq(frame.left>=-0.01f,true);
-                eq(frame.top>=.31f*height-.01f,true);
+                eq(frame.left>=-.01f,true);
+                eq(Math.round(frame.top),Math.round(.18f*height));
                 eq(frame.top+ReportLayout.HEIGHT*frame.scale<=.59f*height+.01f,true);
                 if (width==691) {
-                    eq(frame.top>461,true); // weather under the lock clock
-                    eq(frame.top+ReportLayout.HEIGHT*frame.scale<930,true); // incoming call
+                    eq(frame.top>245,true);
+                    eq(frame.top+ReportLayout.HEIGHT*frame.scale<930,true);
+                    if (hourly) eq(Math.round(frame.top+frame.stats*frame.scale),824);
                 }
-                // Cover both directions of the shared goal budget and a long result.
-                // The two labels and the footer must still fit with no spare space.
-                int budget=frame.textBudget;
-                for (int[] text:new int[][]{{68,56,49},{132,108,92},{175,budget-231,56},
-                        {44,budget-100,56},{budget-100,44,56},{102,101,budget-203}}) {
-                    ReportLayout.Rows row=frame.arrange(text[0],text[1],text[2]);
-                    eq(row.first>=55,true);
-                    eq(row.first+text[0]<row.cardBottom,true);
-                    eq(row.cardBottom+45<=row.plan,true);
-                    eq(row.plan+text[1]+45<=row.done,true);
-                    eq(row.done+text[2]<=row.stats,true);
-                    eq(row.stats+(hourly?129:0)<=ReportLayout.HEIGHT,true);
-                    if (text[0]+text[1]+text[2]==budget)
-                        eq(row.stats+(hourly?129:0),ReportLayout.HEIGHT);
+                for (int count=1;count<=50;count++) {
+                    int row=frame.rowHeight(count);
+                    eq(row>=64,true);
+                    eq(ReportLayout.FIRST+Math.min(count,6)*row+(count>6?52:16)<=frame.history,true);
+                    eq(frame.history+252<frame.stats,true);
+                    eq(frame.stats+(hourly?129:0),ReportLayout.HEIGHT);
                 }
             }
+        }
+    }
+
+    static void checkTasks() {
+        DailyEntry legacy=new DailyEntry(MON,"DP 2 questions Java resume","Already saved");
+        eq(legacy.tasks.size(),1);
+        eq(legacy.tasks.active(),legacy.goal);
+        eq(legacy.tasks.done,0);
+        eq(legacy.completed,"Already saved");
+        Checklist empty=new Checklist("\n \u200b \r\n", "011",6);
+        eq(empty.current,-1); eq(empty.percent(),0); eq(empty.complete(),false);
+        Checklist c=new Checklist("  DP 1\r\nDP 2\n\n  Java \nResume ","",0);
+        eq(c.items,Arrays.asList("DP 1","DP 2","Java","Resume"));
+        eq(c.checks,"0000");
+        eq(c.advance().active(),"DP 2");
+        eq(c.advance().done,0);
+        c=c.toggle(0);
+        eq(c.current,1);eq(c.percent(),25);
+        eq(c.matching(true),Arrays.asList("DP 1"));
+        eq(c.matching(false),Arrays.asList("DP 2","Java","Resume"));
+        eq(c.carryInto("Java\nNew task"),"Java\nNew task\nDP 2\nResume");
+        eq(c.carryInto(c.carryInto("")),c.carryInto(""));
+        eq(c.advance().advance().advance().current,1);
+        Checklist edited=c.edit("Resume\nDP 1\nDP 2\nNew");
+        eq(edited.current,2);eq(edited.checks,"0100");
+        eq(edited.edit("New title\nResume").checks,"00");
+        Checklist repeated=new Checklist("Read\nRead\nRead","010",0);
+        eq(repeated.edit("Read\nLearn\nRead\nRead").checks,"0010");
+        eq(repeated.carryInto("Read"),"Read\nRead");
+        eq(repeated.carryInto("Read\nRead"),"Read\nRead");
+        DailyEntry snapshot=new DailyEntry(MON,"One\nTwo","", "10",1,12);
+        eq(snapshot.accepts(MON,12,1),true);
+        eq(snapshot.accepts(MON.plusDays(1),12,1),false);
+        eq(snapshot.accepts(MON,13,1),false);
+        eq(snapshot.accepts(MON,12,0),false);
+        for (WidgetStyle style:WidgetStyle.values()) {
+            WidgetState w=WidgetState.tasks(snapshot,true,style);
+            eq(w.total,2);eq(w.remaining,1);eq(w.detail,"Two");eq(w.mood,8);
+            eq(w.canComplete(),true);eq(w.styled(WidgetStyle.VOLDEMORT).detail,"Two");
+            WidgetState hidden=WidgetState.tasks(snapshot,false,style);
+            eq(hidden.canComplete(),false);eq(hidden.description().contains("Two"),false);
+            WidgetState done=WidgetState.tasks(new DailyEntry(MON,"One\nTwo","", "11",0,13),true,style);
+            eq(done.remaining,0);eq(done.canComplete(),false);eq(done.mood,10);
+            eq(done.nextVisualUpdate(at(13,0)),MON.plusDays(1).atStartOfDay());
+        }
+        for (int length=1;length<=30;length++) {
+            StringBuilder lines=new StringBuilder();
+            for(int i=0;i<length;i++) lines.append(i).append("\n");
+            Checklist list=new Checklist(lines.toString(),"",0);
+            for (int i=0;i<length;i++) {
+                eq(list.current,i);
+                eq(list.visible(6).contains(i),true);
+                eq(list.visible(6).size(),Math.min(length,6));
+                eq(list.done,i);
+                eq(list.advance().done,i);
+                eq(list.toggle(i).toggle(i).checks,list.checks);
+                list=list.toggle(i);
+            }
+            eq(list.complete(),true);eq(list.percent(),100);eq(list.current,-1);
+            eq(list.advance().current,-1);
         }
     }
 
@@ -421,11 +474,11 @@ public class Checks {
         eq(planned.reviewedWith(new DailyEntry(tomorrow," \u00a0\u200b\n ","done")),false);
         eq(new DailyEntry(MON,"Goal","\t").reviewedWith(next),false);
         eq(planned.reviewedWith(planned),false);
-        DayReport r=new DayReport(day,ten,planned,next,true);
+        DayReport r=new DayReport(day,ten,new DailyEntry(MON.minusDays(1),"Yesterday",""),planned,true);
         eq(r.percent,25); eq(r.hours.length,16); eq(r.unlogged,9);
         eq(r.hours[0],0); eq(r.hours[5],5); eq(r.hours[6],6); eq(r.hours[15],-1);
-        eq(r.evening,true); eq(r.planned,"Practice SQL"); eq(r.completed,"Solved 3 queries");
-        eq(r.nextGoal,"Apply for two roles");
+        eq(r.today.goal,"Practice SQL");eq(r.today.completed,"Solved 3 queries");
+        eq(r.yesterday.goal,"Yesterday");
         LocalDateTime midnight=tomorrow.atStartOfDay(),nine=tomorrow.atTime(9,0);
         eq(DailyEntry.latest(ten.minusNanos(1)),MON.minusDays(1));
         eq(DailyEntry.latest(ten),MON);
@@ -448,9 +501,9 @@ public class Checks {
         late.add(entry(22,0));
         DayReport morning=new DayReport(new FocusDay(at(23,0),"Job switch",late),nine,
                 new DailyEntry(MON,"Practice SQL","Solved 5 queries"),next,true);
-        eq(morning.evening,false); eq(morning.productive,6); eq(morning.hours.length,17);
-        eq(morning.completed,"Solved 5 queries"); eq(morning.nextGoal,next.goal);
-        eq(morning.completed.contains("private note"),false);
+        eq(morning.today.date,tomorrow); eq(morning.productive,6); eq(morning.hours.length,17);
+        eq(morning.yesterday.completed,"Solved 5 queries"); eq(morning.today.goal,next.goal);
+        eq(morning.yesterday.completed.contains("private note"),false);
         // Walk a week through New Year one minute at a time.
         int changes=0;
         for (int m=0;m<7*1440;m++) {
@@ -546,6 +599,7 @@ public class Checks {
         checkVoldemort();
         checkReport();
         checkReportLayout();
+        checkTasks();
         Goal daily = Goal.sample(false), journal = Goal.sample(true);
         eq(daily.next(at(6,59), false), at(7,0));
         eq(daily.next(at(7,0), false), at(8,0));

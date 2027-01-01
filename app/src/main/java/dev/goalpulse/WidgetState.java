@@ -19,6 +19,7 @@ final class WidgetState {
     final WidgetStyle style;
     final int mood;
     final FocusDay day;
+    final DailyEntry checklist;
 
     WidgetState(int remaining, int total, int face, int featured, String headline, String detail) {
         this(remaining, total, face, featured, headline, detail, WidgetStyle.DOOM);
@@ -30,11 +31,16 @@ final class WidgetState {
     }
     private WidgetState(int remaining, int total, int face, int featured, String headline,
                         String detail, WidgetStyle style, FocusDay day) {
+        this(remaining,total,face,featured,headline,detail,style,day,null);
+    }
+    private WidgetState(int remaining,int total,int face,int featured,String headline,String detail,
+                        WidgetStyle style,FocusDay day,DailyEntry checklist) {
         this.day=day;
+        this.checklist=checklist;
         this.style = style;
-        this.mood=day!=null ? day.mood : style==WidgetStyle.VOLDEMORT ? Voldemort.goalFace(face)
+        this.mood=checklist!=null?checklist.tasks.mood():day!=null ? day.mood : style==WidgetStyle.VOLDEMORT ? Voldemort.goalFace(face)
                 : face==VICTORY ? 10 : face==CALM ? 11 : face%12;
-        this.message = style.hasGallery() && day!=null ? style.companion().cue(day) : style.message(face);
+        this.message = checklist!=null?"":style.hasGallery() && day!=null ? style.companion().cue(day) : style.message(face);
         this.remaining = remaining;
         this.total = total;
         this.face = face;
@@ -44,7 +50,17 @@ final class WidgetState {
     }
 
     WidgetState styled(WidgetStyle style) {
-        return new WidgetState(remaining, total, face, featured, headline, detail, style,day);
+        return new WidgetState(remaining,total,face,featured,headline,detail,style,day,checklist);
+    }
+
+    static WidgetState tasks(DailyEntry entry,boolean showName,WidgetStyle style) {
+        Checklist tasks=entry.tasks;
+        return new WidgetState(tasks.size()-tasks.done,tasks.size(),tasks.complete()?VICTORY:tasks.done==0?0:1,
+                0,tasks.count()+" done",showName?tasks.active():"",style,null,entry);
+    }
+
+    boolean canComplete() {
+        return checklist!=null && remaining>0 && !detail.isEmpty();
     }
     static WidgetState focus(FocusDay day,boolean showName,WidgetStyle style) {
         String title=day.due==0?"At 7 AM":day.open==0?(day.hour==23?"All done":"Logged"):day.open+" left";
@@ -101,6 +117,7 @@ final class WidgetState {
     }
 
     String description() {
+        if (checklist!=null) return headline+". "+(detail.isEmpty()?"":detail+". ")+"Open Today.";
         if(day!=null) return (remaining==0?headline:remaining+(remaining==1?" check-in left":" check-ins left"))
                 +". "+detail+". "+message+" Open Today.";
         if (remaining == 0) return headline + ". " + detail + ". Open GoalPulse.";
@@ -108,6 +125,7 @@ final class WidgetState {
     }
 
     LocalDateTime nextVisualUpdate(LocalDateTime now) {
+        if (checklist!=null) return now.toLocalDate().plusDays(1).atStartOfDay();
         if (day!=null) return FocusDay.next(now);
         if (remaining > 0 || face == VICTORY)
             return now.withMinute(0).withSecond(0).withNano(0).plusHours(1);
